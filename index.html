@@ -31,7 +31,6 @@
     .btn-tf { width: auto; display: inline-block; }
   }
   
-  /* Стили для статусов и карточек управления */
   .bot-control-card {
     background: #131722;
     border: 1px solid #2a2e39;
@@ -63,10 +62,7 @@
   .info-label { font-size: 0.75rem; color: #787b86; margin-bottom: 0.3rem; text-transform: uppercase; letter-spacing: 0.5px; }
   .info-value { font-size: 1.1rem; font-weight: 600; color: #fff; }
 
-  #tv_chart_container { 
-    height: 500px; width: 100%; border-radius: 8px; overflow: hidden; 
-    border: 1px solid #2a2e39; background: #131722;
-  }
+  #tv_chart_container { height: 500px; width: 100%; border-radius: 8px; overflow: hidden; border: 1px solid #2a2e39; background: #131722; }
   @media (min-width: 800px) { #tv_chart_container { height: 600px; } }
   
   .token-area { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; }
@@ -83,21 +79,16 @@
   .trade-item.partial { border-left-color: #f23645; }
 
   .partial-badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; margin-left: 6px; background: #f2364533; color: #f23645; border: 1px solid #f23645; }
-
   .tx-link { color: #089981; text-decoration: none; border-bottom: 1px dashed #089981; }
   .tx-link:hover { color: #067a66; border-bottom: 1px solid #067a66; }
-  
   .divider { border-top: 1px solid #2a2e39; margin: 1.5rem 0; }
 </style>
 </head>
 <body>
 
-<!-- ================= ИСТОРИЯ ДНЕЙ ================= -->
 <div class="container" style="margin-bottom: 1rem;">
   <div class="card">
-    <h2 style="font-size: 1.1rem; margin-top: 0; margin-bottom: 1rem; text-align: center;">
-      📅 История по дням
-    </h2>
+    <h2 style="font-size: 1.1rem; margin-top: 0; margin-bottom: 1rem; text-align: center;">📅 История по дням</h2>
     <div style="overflow-x: auto;">
       <table id="historyTable" style="width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap;">
         <thead>
@@ -113,24 +104,17 @@
             <th style="padding: 8px; border: 1px solid #2a2e39; text-align: center;">>1000 BTC</th>
           </tr>
         </thead>
-        <tbody id="historyTableBody">
-          <tr><td colspan="9" style="text-align: center; padding: 1rem; color: #787b86;">Загрузка...</td></tr>
-        </tbody>
+        <tbody id="historyTableBody"><tr><td colspan="9" style="text-align: center; padding: 1rem; color: #787b86;">Загрузка...</td></tr></tbody>
       </table>
     </div>
-    <button id="loadMoreHistoryBtn" onclick="showMoreHistory()" class="btn-on" style="margin-top: 1rem; width: 100%; display: none;">
-      Ещё
-    </button>
+    <button id="loadMoreHistoryBtn" onclick="showMoreHistory()" class="btn-on" style="margin-top: 1rem; width: 100%; display: none;">Ещё</button>
     <p class="muted" id="historyStatus" style="margin-top: 0.8rem;"></p>
   </div>
 </div>
 
-<!-- ================= ВАШИ КОШЕЛЬКИ ================= -->
 <div class="container" id="walletsCardContainer" style="margin-bottom: 1rem; display: none;">
   <div class="card">
-    <h2 style="font-size: 1.1rem; margin-top: 0; margin-bottom: 1rem; text-align: center;">
-      👁️ Транзакции по вашим кошелькам (за 24ч)
-    </h2>
+    <h2 style="font-size: 1.1rem; margin-top: 0; margin-bottom: 1rem; text-align: center;">👁️ Транзакции по вашим кошелькам (за 24ч)</h2>
     <div style="overflow-x: auto;">
       <table id="txTable" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
         <thead>
@@ -148,12 +132,10 @@
   </div>
 </div>
 
-<!-- ================= ДАШБОРД БОТА ================= -->
 <div class="container">
   <h1>Breakout Bot Dashboard</h1>
 
   <div class="card">
-    <!-- Основной бот -->
     <div class="bot-control-card">
       <div class="bot-control-header">
         <span class="bot-title">Основной бот (Дневной пробой)</span>
@@ -165,7 +147,6 @@
       </div>
     </div>
 
-    <!-- H1 Бот -->
     <div class="bot-control-card">
       <div class="bot-control-header">
         <span class="bot-title">H1-бот (Пробой + Лимит)</span>
@@ -177,9 +158,7 @@
       </div>
     </div>
     
-    <!-- Информация о работе ботов -->
     <div id="botInfo" style="display: none; margin-top: 1rem;">
-      <!-- Дневной инфо-блок -->
       <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">Дневной бот:</h3>
       <div class="info-grid">
         <div class="info-item">
@@ -195,7 +174,6 @@
 
       <div class="divider"></div>
 
-      <!-- H1 инфо-блок -->
       <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">H1-бот:</h3>
       <div class="info-grid">
         <div class="info-item">
@@ -220,7 +198,6 @@
     <p id="globalStatus" class="muted"></p>
   </div>
 
-  <!-- БЛОК С ГРАФИКОМ -->
   <div class="card">
     <div class="row" style="justify-content: space-between; margin-bottom: 1rem;">
       <h2 style="font-size: 1.1rem; margin: 0;">BTC/USDT</h2>
@@ -234,7 +211,6 @@
   </div>
 </div>
 
-<!-- ================= КНОПКА "НАВЕРХ" ================= -->
 <button id="backToTop" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" 
         style="position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px; 
                border-radius: 50%; background: #089981; color: #fff; font-size: 1.5rem; 
@@ -258,55 +234,39 @@ const tokenKey = 'gh_pat_bot_dashboard';
 let allHistory = [];
 let historyExpanded = false;
 
-/* ---------- ГРАФИК (Lightweight Charts) ---------- */
 let chart = null;
 let candlestickSeries = null;
 
 function initChart() {
     const container = $('tv_chart_container');
     container.innerHTML = '';
-
     chart = LightweightCharts.createChart(container, {
-        width: container.clientWidth,
-        height: container.clientHeight,
+        width: container.clientWidth, height: container.clientHeight,
         layout: { background: { color: '#131722' }, textColor: '#d1d4dc' },
         grid: { vertLines: { color: '#2a2e39' }, horzLines: { color: '#2a2e39' } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
         rightPriceScale: { borderColor: '#2a2e39' },
         timeScale: { borderColor: '#2a2e39' }
     });
-
     candlestickSeries = chart.addCandlestickSeries({
         upColor: '#089981', downColor: '#f23645', borderVisible: false,
         wickUpColor: '#089981', wickDownColor: '#f23645'
     });
-
     loadChartData('4h');
-
-    window.addEventListener('resize', () => {
-        chart.applyOptions({ width: container.clientWidth });
-    });
+    window.addEventListener('resize', () => { chart.applyOptions({ width: container.clientWidth }); });
 }
 
 async function loadChartData(interval) {
     try {
         const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=200`);
         const data = await res.json();
-        
         const cdata = data.map(d => ({
-            time: d[0] / 1000,
-            open: parseFloat(d[1]),
-            high: parseFloat(d[2]),
-            low: parseFloat(d[3]),
-            close: parseFloat(d[4])
+            time: d[0] / 1000, open: parseFloat(d[1]), high: parseFloat(d[2]),
+            low: parseFloat(d[3]), close: parseFloat(d[4])
         }));
-        
         candlestickSeries.setData(cdata);
         chart.timeScale().fitContent();
-    } catch (e) {
-        console.error('Ошибка загрузки графика:', e);
-        $('tv_chart_container').innerHTML = '<p style="color:red; text-align:center; padding:20px;">Ошибка загрузки графика</p>';
-    }
+    } catch (e) { console.error('Ошибка загрузки графика:', e); }
 }
 
 function changeTF(interval, btn) {
@@ -315,40 +275,27 @@ function changeTF(interval, btn) {
     loadChartData(interval);
 }
 
-/* ---------- Загрузка истории ---------- */
 async function loadHistory() {
   const tbody = $('historyTableBody');
   const statusEl = $('historyStatus');
-  
   try {
     const url = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/history.json?t=${Date.now()}`;
     const res = await fetch(url);
-    if (!res.ok) throw new Error('Файл истории еще не создан');
-    
+    if (!res.ok) throw new Error('Файл еще не создан');
     allHistory = await res.json();
     renderHistory();
-    
-    statusEl.textContent = `Всего дней в истории: ${allHistory.length}`;
+    statusEl.textContent = `Всего дней: ${allHistory.length}`;
   } catch (e) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:1rem; color:#f23645;">Ожидание данных...</td></tr>`;
-    statusEl.textContent = '';
   }
 }
 
 function renderHistory() {
   const tbody = $('historyTableBody');
   const btn = $('loadMoreHistoryBtn');
-  
-  if (allHistory.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:1rem; color:#787b86;">История пуста</td></tr>';
-    btn.style.display = 'none';
-    return;
-  }
-  
+  if (allHistory.length === 0) { btn.style.display = 'none'; return; }
   const limit = historyExpanded ? allHistory.length : 10;
-  const toShow = allHistory.slice(0, limit);
-  
-  tbody.innerHTML = toShow.map(day => {
+  tbody.innerHTML = allHistory.slice(0, limit).map(day => {
     const s = day.stats || {};
     return `
       <tr>
@@ -361,49 +308,28 @@ function renderHistory() {
         <td style="padding: 8px; border: 1px solid #2a2e39; text-align: center; color: #f7a600;">${s["100"] || 0}</td>
         <td style="padding: 8px; border: 1px solid #2a2e39; text-align: center; color: #f23645;">${s["500"] || 0}</td>
         <td style="padding: 8px; border: 1px solid #2a2e39; text-align: center; color: #f23645;">${s["1000"] || 0}</td>
-      </tr>
-    `;
+      </tr>`;
   }).join('');
-  
-  if (allHistory.length > 10 && !historyExpanded) {
-    btn.style.display = 'block';
-  } else {
-    btn.style.display = 'none';
-  }
+  btn.style.display = (allHistory.length > 10 && !historyExpanded) ? 'block' : 'none';
 }
+function showMoreHistory() { historyExpanded = true; renderHistory(); }
 
-function showMoreHistory() {
-  historyExpanded = true;
-  renderHistory();
-}
-
-/* ---------- Загрузка по кошелькам ---------- */
 async function loadWallets() {
   const container = $('walletsCardContainer');
   const tbody = $('txTableBody');
-  const statusEl = $('txStatus');
-  
   try {
     const url = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/wallets_history.json?t=${Date.now()}`;
     const res = await fetch(url);
-    if (!res.ok) throw new Error('Файл еще не создан');
+    if (!res.ok) return;
     const txs = await res.json();
-    
-    if (!txs || txs.length === 0) {
-      return; 
-    }
-    
+    if (!txs || txs.length === 0) return;
     tbody.innerHTML = txs.map(tx => {
       const btc = (tx.value / 100000000).toFixed(4);
       const shortAddr = tx.address.slice(0, 8) + '...' + tx.address.slice(-6);
-      
       const bal = tx.balance !== undefined ? (tx.balance / 100000000).toFixed(4) : '?';
       const link = `https://blockstream.info/address/${tx.address}`;
-      
-      const isAlert = tx.alert_1000;
-      const rowStyle = isAlert ? 'background-color: #f2364520; border-left: 3px solid #f23645;' : '';
-      const alertText = isAlert ? ' 🚨 <b>Пополнение пустого >1000 BTC</b>' : '';
-
+      const rowStyle = tx.alert_1000 ? 'background-color: #f2364520; border-left: 3px solid #f23645;' : '';
+      const alertText = tx.alert_1000 ? ' 🚨 <b>Пополнение пустого >1000 BTC</b>' : '';
       return `
         <tr style="${rowStyle}">
           <td style="padding: 8px; border: 1px solid #2a2e39;">${tx.time_str}</td>
@@ -415,31 +341,21 @@ async function loadWallets() {
             ${btc} ${alertText}
           </td>
           <td style="padding: 8px; border: 1px solid #2a2e39; color: ${tx.direction === 'IN' ? '#089981' : '#f23645'};">${tx.direction === 'IN' ? '📥 Вход' : '📤 Выход'}</td>
-        </tr>
-      `;
+        </tr>`;
     }).join('');
-    
-    statusEl.textContent = `Показано ${txs.length} транзакций.`;
     container.style.display = 'block';
-    
-  } catch (e) {
-    console.log('Нет данных по кошелькам:', e.message);
-  }
+  } catch (e) { console.log('Нет данных по кошелькам:', e.message); }
 }
 
-/* ---------- Кнопка "Наверх" ---------- */
 window.addEventListener('scroll', function() {
-  const btn = document.getElementById('backToTop');
-  btn.style.display = window.scrollY > 300 ? 'block' : 'none';
+  $('backToTop').style.display = window.scrollY > 300 ? 'block' : 'none';
 });
 
-/* ---------- Управление ботом ---------- */
 function getToken() { return localStorage.getItem(tokenKey) || ''; }
 function updateTokenStatus() {
     const t = getToken();
     $('tokenStatus').textContent = t ? `Токен сохранён (…${t.slice(-6)})` : 'Введите токен для управления.';
 }
-
 function saveToken() {
     const val = $('token').value.trim();
     if (!val) return;
@@ -455,8 +371,7 @@ async function getFile(path) {
     if (r.status === 404) return { sha: null, data: null };
     if (!r.ok) throw new Error(`Ошибка загрузки ${path}: ${r.status}`);
     const j = await r.json();
-    const content = atob(j.content.replace(/\n/g, ''));
-    return { sha: j.sha, data: JSON.parse(content) };
+    return { sha: j.sha, data: JSON.parse(atob(j.content.replace(/\n/g, ''))) };
 }
 
 async function putFile(path, data, sha, message) {
@@ -471,14 +386,11 @@ async function putFile(path, data, sha, message) {
 
 async function loadDashboard() {
     if (!getToken()) {
-        $('botStatusBadge').textContent = 'Нет токена';
-        $('botStatusBadge').className = 'status-badge status-inactive';
-        $('h1StatusBadge').textContent = 'Нет токена';
-        $('h1StatusBadge').className = 'status-badge status-inactive';
+        $('botStatusBadge').textContent = 'Нет токена'; $('botStatusBadge').className = 'status-badge status-inactive';
+        $('h1StatusBadge').textContent = 'Нет токена'; $('h1StatusBadge').className = 'status-badge status-inactive';
         return;
     }
     try {
-        // Загружаем конфиги и стейты
         const { data: cfg } = await getFile(CONFIG_PATH);
         const { data: h1cfg } = await getFile(H1_CONFIG_PATH);
         const { data: state } = await getFile(STATE_PATH);
@@ -487,7 +399,6 @@ async function loadDashboard() {
         const masterEnabled = cfg ? cfg.enabled === true : false;
         const h1Enabled = h1cfg ? h1cfg.enabled === true : false;
 
-        // --- Основной бот ---
         const badge = $('botStatusBadge');
         if (masterEnabled) {
             badge.textContent = 'ВКЛЮЧЕН'; badge.className = 'status-badge status-active';
@@ -497,7 +408,6 @@ async function loadDashboard() {
             $('btnEnable').classList.remove('btn-disabled'); $('btnDisable').classList.add('btn-disabled');
         }
 
-        // --- H1 Бот ---
         const h1Badge = $('h1StatusBadge');
         if (h1Enabled) {
             h1Badge.textContent = 'ВКЛЮЧЕН'; h1Badge.className = 'status-badge status-active';
@@ -507,15 +417,11 @@ async function loadDashboard() {
             $('btnH1Enable').classList.remove('btn-disabled'); $('btnH1Disable').classList.add('btn-disabled');
         }
 
-        // Если мастер-бот выключен, H1-кнопки тоже блокируем (мастер-флаг)
         if (!masterEnabled) {
-            $('btnH1Enable').classList.add('btn-disabled');
-            $('btnH1Disable').classList.add('btn-disabled');
-            h1Badge.textContent = 'Мастер-бот выкл.';
-            h1Badge.className = 'status-badge status-inactive';
+            $('btnH1Enable').classList.add('btn-disabled'); $('btnH1Disable').classList.add('btn-disabled');
+            h1Badge.textContent = 'Мастер-бот выкл.'; h1Badge.className = 'status-badge status-inactive';
         }
 
-        // --- Инфо о состоянии (Дневной) ---
         if (state && state.status) {
             $('botInfo').style.display = 'block';
             const statusMap = { 
@@ -526,10 +432,10 @@ async function loadDashboard() {
             };
             $('infoState').textContent = statusMap[state.status] || state.status;
             
-            if (state.trigger_high) { $('triggerInfo').style.display = 'block'; $('infoLevel').textContent = state.trigger_high; } 
-            else { $('triggerInfo').style.display = 'none'; }
+            if (state.trigger_high) { 
+                $('triggerInfo').style.display = 'block'; $('infoLevel').textContent = state.trigger_high; 
+            } else { $('triggerInfo').style.display = 'none'; }
 
-            // Дневные сделки
             const tradesDiv = $('activeTradesList');
             if (state.active_trades && state.active_trades.length > 0) {
                 tradesDiv.innerHTML = state.active_trades.map(t => {
@@ -538,25 +444,18 @@ async function loadDashboard() {
                     let itemClass = 'trade-item';
                     if (t.breakeven) itemClass += ' breakeven';
                     else if (isPartial) itemClass += ' partial';
-
                     return `
                     <div class="${itemClass}">
                         <strong>Сделка от ${t.date}</strong> ${partialHtml}<br>
                         Вход: ${t.entry_price} | Стоп: ${t.stop_loss} ${t.breakeven ? '(Безубыток)' : ''}
-                    </div>
-                    `;
+                    </div>`;
                 }).join('');
             } else { tradesDiv.innerHTML = 'Нет активных сделок'; }
         }
 
-        // --- H1 Инфо о состоянии ---
         if (h1state && h1state.status) {
             $('botInfo').style.display = 'block';
-            
-            // Проверяем, есть ли активные сделки
             const hasActiveH1 = h1state.h1_active_trades && h1state.h1_active_trades.length > 0;
-            
-            // Если есть сделки - пишем "Ждет новый день", иначе берем статус из стейта
             let displayStatus = hasActiveH1 ? "Ждет новый день (сделка открыта)" : "";
             
             if (!displayStatus) {
@@ -567,17 +466,12 @@ async function loadDashboard() {
                 };
                 displayStatus = h1StatusMap[h1state.status] || h1state.status;
             }
-            
             $('h1InfoState').textContent = displayStatus;
             
             if (h1state.trigger_high) { 
-                $('h1TriggerInfo').style.display = 'block'; 
-                $('h1TriggerLevel').textContent = h1state.trigger_high; 
-            } else { 
-                $('h1TriggerInfo').style.display = 'none'; 
-            }
+                $('h1TriggerInfo').style.display = 'block'; $('h1TriggerLevel').textContent = h1state.trigger_high; 
+            } else { $('h1TriggerInfo').style.display = 'none'; }
 
-            // H1-сделки
             const h1TradesDiv = $('h1ActiveTradesList');
             if (hasActiveH1) {
                 h1TradesDiv.innerHTML = h1state.h1_active_trades.map(t => {
@@ -585,7 +479,6 @@ async function loadDashboard() {
                     const partialHtml = isPartial ? '<span class="partial-badge">✂️ 50% закрыто</span>' : '';
                     let itemClass = 'trade-item';
                     if (isPartial) itemClass += ' partial';
-
                     return `
                       <div class="${itemClass}">
                         <strong>H1 сделка от ${t.date}</strong> ${partialHtml}<br>
@@ -596,7 +489,6 @@ async function loadDashboard() {
                 h1TradesDiv.innerHTML = 'Нет активных H1-сделок';
             }
         }
-
         $('globalStatus').textContent = 'Обновлено: ' + new Date().toLocaleTimeString();
         $('globalStatus').className = 'ok';
     } catch (e) {
@@ -608,8 +500,7 @@ async function loadDashboard() {
 async function setBotState(enable) {
     if (!getToken()) return alert('Сначала введите токен!');
     const btn = enable ? $('btnEnable') : $('btnDisable');
-    const originalText = btn.textContent;
-    btn.textContent = '...'; btn.disabled = true;
+    const originalText = btn.textContent; btn.textContent = '...'; btn.disabled = true;
     try {
         const { sha, data: cfg } = await getFile(CONFIG_PATH);
         const newCfg = { ...(cfg || {}), enabled: enable };
@@ -622,8 +513,7 @@ async function setBotState(enable) {
 async function setH1State(enable) {
     if (!getToken()) return alert('Сначала введите токен!');
     const btn = enable ? $('btnH1Enable') : $('btnH1Disable');
-    const originalText = btn.textContent;
-    btn.textContent = '...'; btn.disabled = true;
+    const originalText = btn.textContent; btn.textContent = '...'; btn.disabled = true;
     try {
         const { sha, data: cfg } = await getFile(H1_CONFIG_PATH);
         const newCfg = { ...(cfg || {}), enabled: enable };
