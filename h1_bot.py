@@ -8,7 +8,7 @@ H1-бот (Пробой дневного хая + Лимитный вход).
 
 Логика:
   - MACD(12,46,9) signal line по 4h < 0.
-  - Триггер = high предыдущей закрытой дневной (1D) свечи.
+  - Триггер = high ПОСЛЕДНЕЙ закрытой дневной (1D) свечи (вчерашней).
   - Если 1H свеча закрывается > trigger_high -> «🚀 ПРОБОЙ (H1)» (переход в ожидание ретеста).
   - Buy Limit: Если 1H свеча low <= trigger_high -> сделка по цене trigger_high.
   - SL = entry * 0.99 (-1%).
@@ -142,7 +142,7 @@ def main():
     # 2. Инициализация состояния
     state = load_json(STATE_PATH, {})
     state.setdefault("h1_active_trades", [])
-    state.setdefault("status", "WAITING_BREAKOUT") # WAITING_BREAKOUT, WAITING_RETEST
+    state.setdefault("status", "WAITING_BREAKOUT")
     state.setdefault("trigger_high", None)
     state.setdefault("last_trigger_date", "")
     state.setdefault("h1_trade_opened_date", "")
@@ -173,10 +173,10 @@ def main():
         return log(f"Не удалось получить свечи: {e}")
 
     closed_1d = [k for k in klines_1d if _close_ms(k) < now_ms]
-    if len(closed_1d) < 2: return log("Мало закрытых дневных свечей.")
+    if not closed_1d: return log("Нет закрытых дневных свечей.")
     
-    # Берем ПРЕДЫДУЩУЮ дневную свечу (индекс -2)
-    prev_daily = closed_1d[-2]
+    # Берем ПОСЛЕДНЮЮ закрытую дневную свечу (она же вчерашняя)
+    prev_daily = closed_1d[-1]
     daily_high = float(prev_daily[2])
     prev_daily_date = _date_from_ms(_open_ms(prev_daily)).isoformat()
 
@@ -195,46 +195,58 @@ def main():
             log("Триггер не установлен (MACD >= 0)")
         dirty = True
 
-    # 6. Поиск пробоя (фиксация закрытия H1 выше хая)
+    # 6. Поиск пробоя (сканируем ВСЕ H1 свечи текущего дня)
     if state["status"] == "WAITING_BREAKOUT" and state["trigger_high"]:
         trigger = state["trigger_high"]
-        if closed_1h:
-            last_1h = closed_1h[-1]
-            if float(last_1h[4]) > trigger:
-                state["status"] = "WAITING_RETEST"
-                msg = f"🚀 ПРОБОЙ (H1) {trigger} (ждем ретеста)"
-                notify("ПРОБОЙ (H1)", msg)
-                log(msg)
-                dirty = True
+        today_h1 = [k for k in closed_1h if _date_from_ms(_open_ms(k)) == today_utc]
+        
+        breakout_happened = False
+        for k in today_h1:
+            if float(k[4]) > trigger:
+                breakout_happened = True
+                break
+                
+        if breakout_happened:
+            state["status"] = "WAITING_RETEST"
+            msg = f"🚀 ПРОБОЙ (H1) {trigger} (ждем ретеста)"
+            notify("ПРОБОЙ (H1)", msg)
+            log(msg)
+            dirty = True
 
     # 7. Ретест (срабатывание лимитного ордера)
     if state["status"] == "WAITING_RETEST" and state["trigger_high"]:
         trigger = state["trigger_high"]
-        if closed_1h:
-            last_1h = closed_1h[-1]
-            # Если лоу часовой свечи коснулся или пробил триггер (сработала лимитка)
-            if float(last_1h[3]) <= trigger:
-                if (state["h1_trade_opened_date"] != today_str and 
-                    len(state["h1_active_trades"]) < MAX_H1_ACTIVE):
-                    
-                    entry = trigger
-                    sl = round(entry * 0.99, 2) # -1%
-                    
-                    new_trade = {
-                        "date": today_str,
-                        "entry_price": entry,
-                        "stop_loss": sl,
-                        "closed_50": False,
-                        "_entry_open": _open_ms(last_1h) # Чтобы не проверять эту же свечу на SL
-                    }
-                    state["h1_active_trades"].append(new_trade)
-                    state["h1_trade_opened_date"] = today_str
-                    state["status"] = "WAITING_NEXT_TRIGGER" # Сделка открыта, больше не ищем
-                    
-                    msg = f"🟢 Сделка открыта (Лимит H1) entry={entry}, SL={sl}"
-                    notify("Сделка открыта (H1)", msg)
-                    log(msg)
-                    dirty = True
+        today_h1 = [k for k in closed_1h if _date_from_ms(_open_ms(k)) == today_utc]
+        
+        # Ищем откат к уровню (low коснулся триггера)
+        triggered = False
+        for k in today_h1:
+            if float(k[3]) <= trigger:
+                triggered = True
+                break
+        
+        if triggered:
+            if (state["h1_trade_opened_date"] != today_str and 
+                len(state["h1_active_trades"]) < MAX_H1_ACTIVE):
+                
+                entry = trigger
+                sl = round(entry * 0.99, 2) # -1%
+                
+                new_trade = {
+                    "date": today_str,
+                    "entry_price": entry,
+                    "stop_loss": sl,
+                    "closed_50": False,
+                    "_entry_open": _open_ms(today_h1[-1]) # Защита от проверки текущей свечи
+                }
+                state["h1_active_trades"].append(new_trade)
+                state["h1_trade_opened_date"] = today_str
+                state["status"] = "WAITING_NEXT_TRIGGER"
+                
+                msg = f"🟢 Сделка открыта (Лимит H1) entry={entry}, SL={sl}"
+                notify("Сделка открыта (H1)", msg)
+                log(msg)
+                dirty = True
 
     # 8. Ведение открытых H1-сделок
     if state["h1_active_trades"] and closed_1h:
