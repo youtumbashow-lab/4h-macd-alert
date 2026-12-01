@@ -519,12 +519,13 @@ async function loadDashboard() {
         if (state && state.status) {
             $('botInfo').style.display = 'block';
             const statusMap = { 
-                "WAITING_NEXT_TRIGGER": "В сделке / Ждет новый день", 
-                "WAITING_BREAKOUT": "Ждет пробоя дневного хая", 
-                "WAITING_RETEST": "Ждет возврата к уровню", 
+                "WAITING_NEXT_TRIGGER": "Ждет новый день (сделка открыта)", 
+                "WAITING_BREAKOUT": "Ждет пробоя (дневной)", 
+                "WAITING_RETEST": "Ждет ретеста (дневной)", 
                 "IN_TRADE": "В сделке" 
             };
             $('infoState').textContent = statusMap[state.status] || state.status;
+            
             if (state.trigger_high) { $('triggerInfo').style.display = 'block'; $('infoLevel').textContent = state.trigger_high; } 
             else { $('triggerInfo').style.display = 'none'; }
 
@@ -551,12 +552,23 @@ async function loadDashboard() {
         // --- H1 Инфо о состоянии ---
         if (h1state && h1state.status) {
             $('botInfo').style.display = 'block';
-            const h1StatusMap = { 
-                "WAITING_BREAKOUT": "Ждет пробоя", 
-                "WAITING_RETEST": "Ждет ретеста (лимит)", 
-                "WAITING_NEXT_TRIGGER": "Ждет след. дня" 
-            };
-            $('h1InfoState').textContent = h1StatusMap[h1state.status] || h1state.status;
+            
+            // Проверяем, есть ли активные сделки
+            const hasActiveH1 = h1state.h1_active_trades && h1state.h1_active_trades.length > 0;
+            
+            // Если есть сделки - пишем "Ждет новый день", иначе берем статус из стейта
+            let displayStatus = hasActiveH1 ? "Ждет новый день (сделка открыта)" : "";
+            
+            if (!displayStatus) {
+                const h1StatusMap = { 
+                    "WAITING_BREAKOUT": "Ждет пробоя (H1)", 
+                    "WAITING_RETEST": "Ждет ретеста (H1)", 
+                    "WAITING_NEXT_TRIGGER": "Ждет новый день" 
+                };
+                displayStatus = h1StatusMap[h1state.status] || h1state.status;
+            }
+            
+            $('h1InfoState').textContent = displayStatus;
             
             if (h1state.trigger_high) { 
                 $('h1TriggerInfo').style.display = 'block'; 
@@ -567,7 +579,7 @@ async function loadDashboard() {
 
             // H1-сделки
             const h1TradesDiv = $('h1ActiveTradesList');
-            if (h1state.h1_active_trades && h1state.h1_active_trades.length > 0) {
+            if (hasActiveH1) {
                 h1TradesDiv.innerHTML = h1state.h1_active_trades.map(t => {
                     const isPartial = t.closed_50;
                     const partialHtml = isPartial ? '<span class="partial-badge">✂️ 50% закрыто</span>' : '';
