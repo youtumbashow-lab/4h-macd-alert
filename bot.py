@@ -95,6 +95,7 @@ def main():
     if "last_trigger_date" not in state: state["last_trigger_date"] = ""
     
     now = datetime.now(timezone.utc).timestamp() * 1000
+    dirty = False
 
     # Получаем 4h и 1d свечи
     klines_4h = get_klines(SYMBOL, TF_4H, limit=10)
@@ -117,11 +118,12 @@ def main():
                     trade["stop_loss"], trade["breakeven"] = entry, True
                     msg = f"🛡️ Безубыток по сделке {trade['date']}: {entry}"
                     send_telegram(msg); send_email("Безубыток", msg)
+                    dirty = True
                 elif new_sl > current_sl:
                     trade["stop_loss"] = new_sl
                     msg = f"📈 Трейлинг-стоп {trade['date']}: {new_sl}"
                     send_telegram(msg); send_email("Трейлинг", msg)
-            save_json(STATE_PATH, state)
+                    dirty = True
 
     # --- 2. СТОП-ЛОСС И ЧАСТИЧНОЕ ЗАКРЫТИЕ (по 4h свечам) ---
     for trade in list(state["active_trades"]):
@@ -131,8 +133,7 @@ def main():
             send_telegram(msg); send_email("СТОП-ЛОСС", msg)
             state["active_trades"].remove(trade)
             state["macd_filter"] = False
-            save_json(STATE_PATH, state)
-            commit_files_to_repo(["bot_state.json"])
+            dirty = True
             continue
         
         # Проверка на частичное закрытие (если 4h закрылась ниже входа)
@@ -140,8 +141,7 @@ def main():
             trade["closed_50"] = True
             msg = f"✂️ Закрыто 50% по сделке {trade['date']} (свеча закрылась ниже уровня входа).\nПродолжаем держать оставшуюся часть."
             send_telegram(msg); send_email("Закрыто 50%", msg)
-            save_json(STATE_PATH, state)
-            commit_files_to_repo(["bot_state.json"])
+            dirty = True
 
     # --- 3. ТРИГГЕР (по ДНЕВНОЙ свече) ---
     klines_1d = get_klines(SYMBOL, TF_1D, limit=100)
@@ -162,22 +162,23 @@ def main():
         
         if condition_met:
             state["status"], state["trigger_high"], state["trigger_date"] = "WAITING_BREAKOUT", daily_high, trigger_date_str
-            save_json(STATE_PATH, state)
-            log(f"Новый триггер установлен: {daily_high}") # В лог пишем, в ТГ не шлем
+            log(f"Новый триггер установлен: {daily_high}")
         else:
             state["status"] = "WAITING_NEXT_TRIGGER"
             log(f"Триггер отменен (MACD > 0)")
+        dirty = True
+        if dirty:
             save_json(STATE_PATH, state)
         return
 
     # --- 4. ВХОД (проверяем по 4h свечам) ---
-    if state["status"] == "WAITING_BREAKOUT" and close_4h > state["trigger_high"]:
+    if state["status"] == "WAITING_BREAKOUT" and "trigger_high" in state and close_4h > state["trigger_high"]:
         state["status"] = "WAITING_RETEST"
-        save_json(STATE_PATH, state)
         msg = f"🚀 ПРОБОЙ! {state['trigger_high']}"
         send_telegram(msg); send_email("Пробой", msg)
+        dirty = True
 
-    elif state["status"] == "WAITING_RETEST" and low_4h <= state["trigger_high"]:
+    elif state["status"] == "WAITING_RETEST" and "trigger_high" in state and low_4h <= state["trigger_high"]:
         new_trade = {
             "date": state["trigger_date"], 
             "entry_price": state["trigger_high"], 
@@ -189,7 +190,10 @@ def main():
         state["status"], state["macd_filter"] = "WAITING_NEXT_TRIGGER", True
         msg = f"🟢 СДЕЛКА БАЙ {new_trade['entry_price']}, SL {new_trade['stop_loss']}"
         send_telegram(msg); send_email("БАЙ", msg)
-        del state["trigger_high"], state["trigger_date"]
+        # Триггер больше не удаляем, чтобы он отображался на сайте
+        dirty = True
+
+    if dirty:
         save_json(STATE_PATH, state)
         commit_files_to_repo(["bot_state.json"])
 
