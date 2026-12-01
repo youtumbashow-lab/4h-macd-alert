@@ -519,9 +519,9 @@ async function loadDashboard() {
         if (state && state.status) {
             $('botInfo').style.display = 'block';
             const statusMap = { 
-                "WAITING_NEXT_TRIGGER": "Ждет триггер", 
-                "WAITING_BREAKOUT": "Ждет пробоя", 
-                "WAITING_RETEST": "Ждет ретеста", 
+                "WAITING_NEXT_TRIGGER": "В сделке / Ждет новый день", 
+                "WAITING_BREAKOUT": "Ждет пробоя дневного хая", 
+                "WAITING_RETEST": "Ждет возврата к уровню", 
                 "IN_TRADE": "В сделке" 
             };
             $('infoState').textContent = statusMap[state.status] || state.status;
