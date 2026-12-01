@@ -8,12 +8,13 @@ H1-бот (Пробой дневного хая + Лимитный вход).
 
 Логика:
   - MACD(12,46,9) signal line по 4h < 0.
-  - Триггер = high последней закрытой дневной (1D) свечи.
-  - 1. Пробой: 1H свеча закрывается > trigger_high -> шлем «🚀 ПРОБОЙ (H1)».
-  - 2. Вход (Buy Limit): 1H свеча low <= trigger_high -> сделка по цене trigger_high.
-  - SL = trigger_high * 0.99 (-1%).
-  - 3. Если 1H свеча закрывается < entry -> «✂️ Закрыто 50% (H1)».
-  - Если 1H свеча low <= SL -> «🔴 СТОП-ЛОСС (H1)».
+  - Триггер = high предыдущей закрытой дневной (1D) свечи.
+  - Если 1H свеча закрывается > trigger_high -> «🚀 ПРОБОЙ (H1)» (переход в ожидание ретеста).
+  - Buy Limit: Если 1H свеча low <= trigger_high -> сделка по цене trigger_high.
+  - SL = entry * 0.99 (-1%).
+  - Если 1H свеча закрывается < entry -> «✂️ Закрыто 50% (H1)».
+  - Если low 1H <= SL -> «🔴 СТОП-ЛОСС (H1)».
+  - Один вход в день. Лимит 3 активные сделки.
 """
 
 import json, os, smtplib, ssl, subprocess, sys
@@ -131,7 +132,7 @@ def _date_from_ms(ms): return datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
 
 
 def main():
-    # 1. Проверка конфигов (мастер-флаг и под-флаг)
+    # 1. Проверка конфигов
     master = load_json(MASTER_CONFIG_PATH, {"enabled": False})
     if not master.get("enabled"): return log("Мастер-бот выключен (bot_config.json.enabled=false)")
     
@@ -152,7 +153,7 @@ def main():
 
     dirty = False
 
-    # 3. MACD по 4h (фильтр)
+    # 3. MACD по 4h
     try:
         klines_4h = get_klines(SYMBOL, TF_4H, limit=200)
     except Exception as e:
@@ -172,41 +173,41 @@ def main():
         return log(f"Не удалось получить свечи: {e}")
 
     closed_1d = [k for k in klines_1d if _close_ms(k) < now_ms]
-    if not closed_1d: return log("Нет закрытых дневных свечей.")
+    if len(closed_1d) < 2: return log("Мало закрытых дневных свечей.")
     
-    last_daily = closed_1d[-1]
-    daily_high = float(last_daily[2])
-    daily_open_time = _date_from_ms(_open_ms(last_daily)).isoformat()
+    # Берем ПРЕДЫДУЩУЮ дневную свечу (индекс -2)
+    prev_daily = closed_1d[-2]
+    daily_high = float(prev_daily[2])
+    prev_daily_date = _date_from_ms(_open_ms(prev_daily)).isoformat()
 
     closed_1h = [k for k in klines_1h if _close_ms(k) < now_ms]
 
-    # 5. Установка дневного триггера
-    if state["last_trigger_date"] != daily_open_time:
-        state["last_trigger_date"] = daily_open_time
+    # 5. Установка триггера (обновляется раз в день)
+    if state["last_trigger_date"] != prev_daily_date:
+        state["last_trigger_date"] = prev_daily_date
         if macd_ok:
             state["status"] = "WAITING_BREAKOUT"
             state["trigger_high"] = daily_high
-            log(f"Новый триггер установлен: {daily_high}")
+            log(f"Новый триггер установлен: {daily_high} (High от {prev_daily_date})")
         else:
             state["status"] = "WAITING_NEXT_TRIGGER"
             state["trigger_high"] = None
-            log("Триггер отменен (MACD >= 0)")
+            log("Триггер не установлен (MACD >= 0)")
         dirty = True
 
-    # 6. Пробой (закрытие H1 выше триггера)
+    # 6. Поиск пробоя (фиксация закрытия H1 выше хая)
     if state["status"] == "WAITING_BREAKOUT" and state["trigger_high"]:
         trigger = state["trigger_high"]
         if closed_1h:
             last_1h = closed_1h[-1]
-            # Если H1 свеча закрылась ВЫШЕ дневного хая
             if float(last_1h[4]) > trigger:
                 state["status"] = "WAITING_RETEST"
-                msg = f"🚀 ПРОБОЙ (H1) {trigger}"
+                msg = f"🚀 ПРОБОЙ (H1) {trigger} (ждем ретеста)"
                 notify("ПРОБОЙ (H1)", msg)
                 log(msg)
                 dirty = True
 
-    # 7. Вход по лимитке (возврат цены к триггеру)
+    # 7. Ретест (срабатывание лимитного ордера)
     if state["status"] == "WAITING_RETEST" and state["trigger_high"]:
         trigger = state["trigger_high"]
         if closed_1h:
@@ -220,17 +221,17 @@ def main():
                     sl = round(entry * 0.99, 2) # -1%
                     
                     new_trade = {
-                        "date": daily_open_time,
+                        "date": today_str,
                         "entry_price": entry,
                         "stop_loss": sl,
                         "closed_50": False,
-                        "_entry_open": _open_ms(last_1h) # Чтобы не проверять эту свечу на SL
+                        "_entry_open": _open_ms(last_1h) # Чтобы не проверять эту же свечу на SL
                     }
                     state["h1_active_trades"].append(new_trade)
                     state["h1_trade_opened_date"] = today_str
-                    state["status"] = "WAITING_NEXT_TRIGGER"
+                    state["status"] = "WAITING_NEXT_TRIGGER" # Сделка открыта, больше не ищем
                     
-                    msg = f"🟢 Сделка открыта (H1) entry={entry}, SL={sl}"
+                    msg = f"🟢 Сделка открыта (Лимит H1) entry={entry}, SL={sl}"
                     notify("Сделка открыта (H1)", msg)
                     log(msg)
                     dirty = True
@@ -243,7 +244,6 @@ def main():
         k_open_time = _open_ms(last_1h)
 
         for t in list(state["h1_active_trades"]):
-            # Пропускаем свечу, на которой только что открылась сделка
             if t.get("_entry_open") == k_open_time:
                 continue
                 
@@ -255,14 +255,14 @@ def main():
                 dirty = True
                 continue
 
-            # 2) Закрытие 50% (если свеча закрылась ниже входа)
+            # 2) Закрытие 50%
             if k_close < t["entry_price"] and not t.get("closed_50", False):
                 t["closed_50"] = True
                 msg = f"✂️ Закрыто 50% сделки (H1) {t['date']} (close < entry)"
                 notify("Закрыто 50% (H1)", msg)
                 dirty = True
 
-    # 9. Сохранение состояния
+    # 9. Сохранение
     if dirty:
         save_json(STATE_PATH, state)
         commit_files_to_repo(["h1_bot_state.json"])
