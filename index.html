@@ -31,7 +31,27 @@
     .btn-tf { width: auto; display: inline-block; }
   }
   
-  .status-badge { padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; display: inline-block; margin-top: 0.5rem; }
+  /* Стили для статусов и карточек управления */
+  .bot-control-card {
+    background: #131722;
+    border: 1px solid #2a2e39;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .bot-control-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .bot-title { font-size: 1.1rem; font-weight: 600; color: #fff; }
+  
+  .status-badge { padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; display: inline-block; text-transform: uppercase; letter-spacing: 0.5px;}
   .status-active { background: #08998133; color: #089981; border: 1px solid #089981; }
   .status-inactive { background: #f2364533; color: #f23645; border: 1px solid #f23645; }
   .status-waiting { background: #f7a60033; color: #f7a600; border: 1px solid #f7a600; }
@@ -134,34 +154,36 @@
 
   <div class="card">
     <!-- Основной бот -->
-    <div class="row" style="justify-content: center; text-align: center;">
-      <span style="font-size: 1rem; font-weight: 600;">Статус основного бота:</span>
-      <span id="botStatusBadge" class="status-badge status-inactive">Загрузка...</span>
+    <div class="bot-control-card">
+      <div class="bot-control-header">
+        <span class="bot-title">Основной бот (Дневной пробой)</span>
+        <span id="botStatusBadge" class="status-badge status-inactive">Загрузка...</span>
+      </div>
+      <div class="btn-group" style="margin-top: 0;">
+        <button id="btnEnable" class="btn-on" onclick="setBotState(true)">Включить</button>
+        <button id="btnDisable" class="btn-off" onclick="setBotState(false)">Отключить</button>
+      </div>
     </div>
-    
-    <div class="btn-group">
-      <button id="btnEnable" class="btn-on" onclick="setBotState(true)">Включить бота</button>
-      <button id="btnDisable" class="btn-off" onclick="setBotState(false)">Отключить бота</button>
-    </div>
-
-    <div class="divider"></div>
 
     <!-- H1 Бот -->
-    <div class="row" style="justify-content: center; text-align: center;">
-      <span style="font-size: 1rem; font-weight: 600;">Статус H1-бота (2 свечи Buy):</span>
-      <span id="h1StatusBadge" class="status-badge status-inactive">Загрузка...</span>
-    </div>
-    
-    <div class="btn-group">
-      <button id="btnH1Enable" class="btn-on" onclick="setH1State(true)">Включить H1</button>
-      <button id="btnH1Disable" class="btn-off" onclick="setH1State(false)">Отключить H1</button>
+    <div class="bot-control-card">
+      <div class="bot-control-header">
+        <span class="bot-title">H1-бот (Пробой + Лимит)</span>
+        <span id="h1StatusBadge" class="status-badge status-inactive">Загрузка...</span>
+      </div>
+      <div class="btn-group" style="margin-top: 0;">
+        <button id="btnH1Enable" class="btn-on" onclick="setH1State(true)">Включить</button>
+        <button id="btnH1Disable" class="btn-off" onclick="setH1State(false)">Отключить</button>
+      </div>
     </div>
     
     <!-- Информация о работе ботов -->
     <div id="botInfo" style="display: none; margin-top: 1rem;">
+      <!-- Дневной инфо-блок -->
+      <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">Дневной бот:</h3>
       <div class="info-grid">
         <div class="info-item">
-          <div class="info-label">Текущий статус (Дневной)</div>
+          <div class="info-label">Статус</div>
           <div class="info-value" id="infoState">-</div>
         </div>
         <div class="info-item" id="triggerInfo" style="display: none;">
@@ -169,15 +191,27 @@
           <div class="info-value" id="infoLevel">-</div>
         </div>
       </div>
-      
-      <h3 style="margin-top: 1.5rem; font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">Активные сделки (Дневные):</h3>
-      <div id="activeTradesList" class="muted" style="text-align: left;">Нет активных сделок</div>
+      <div id="activeTradesList" class="muted" style="text-align: left; margin-top: 1rem;">Нет активных сделок</div>
 
-      <h3 style="margin-top: 1.5rem; font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">H1-сделки (2 свечи Buy):</h3>
-      <div id="h1PendingInfo" class="muted" style="display: none; text-align: left; margin-bottom: 0.5rem; border-left: 3px solid #f7a600; padding-left: 8px;"></div>
-      <div id="h1ActiveTradesList" class="muted" style="text-align: left;">Нет активных H1-сделок</div>
+      <div class="divider"></div>
+
+      <!-- H1 инфо-блок -->
+      <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">H1-бот:</h3>
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-label">Статус H1</div>
+          <div class="info-value" id="h1InfoState">-</div>
+        </div>
+        <div class="info-item" id="h1TriggerInfo" style="display: none;">
+          <div class="info-label">Триггер (High 1D)</div>
+          <div class="info-value" id="h1TriggerLevel">-</div>
+        </div>
+      </div>
+      <div id="h1ActiveTradesList" class="muted" style="text-align: left; margin-top: 1rem;">Нет активных H1-сделок</div>
     </div>
     
+    <div class="divider"></div>
+
     <div class="token-area">
       <input id="token" type="password" placeholder="Fine-grained PAT (Contents: Read and write)">
       <button onclick="saveToken()" class="btn-on">Сохранить токен</button>
@@ -481,7 +515,7 @@ async function loadDashboard() {
             h1Badge.className = 'status-badge status-inactive';
         }
 
-        // --- Инфо о состоянии ---
+        // --- Инфо о состоянии (Дневной) ---
         if (state && state.status) {
             $('botInfo').style.display = 'block';
             const statusMap = { 
@@ -512,31 +546,27 @@ async function loadDashboard() {
                     `;
                 }).join('');
             } else { tradesDiv.innerHTML = 'Нет активных сделок'; }
-            if (state.status.includes('WAITING')) badge.classList.add('status-waiting');
-        } else {
-            $('botInfo').style.display = 'block';
-            $('infoState').textContent = 'Ожидание первого запуска';
-            $('triggerInfo').style.display = 'none';
-            $('activeTradesList').innerHTML = 'Нет активных сделок';
         }
 
-        // --- H1 Стейт (Pending и сделки) ---
-        if (h1state) {
-            const h1PendingDiv = $('h1PendingInfo');
-            const h1TradesDiv = $('h1ActiveTradesList');
-
-            // Ожидание закрытия второй свечи
-            if (h1state.h1_pending_pair) {
-                const p = h1state.h1_pending_pair;
-                // sl_b может быть промежуточным, поэтому показываем приблизительный минимум
-                const approxSL = Math.min(p.sl_a, p.sl_b).toFixed(2);
-                h1PendingDiv.style.display = 'block';
-                h1PendingDiv.innerHTML = `⏰ <b>Ожидает закрытия 2-й свечи</b><br>Вход (approx): ${p.entry} | SL (approx): ${approxSL}`;
-            } else {
-                h1PendingDiv.style.display = 'none';
+        // --- H1 Инфо о состоянии ---
+        if (h1state && h1state.status) {
+            $('botInfo').style.display = 'block';
+            const h1StatusMap = { 
+                "WAITING_BREAKOUT": "Ждет пробоя", 
+                "WAITING_RETEST": "Ждет ретеста (лимит)", 
+                "WAITING_NEXT_TRIGGER": "Ждет след. дня" 
+            };
+            $('h1InfoState').textContent = h1StatusMap[h1state.status] || h1state.status;
+            
+            if (h1state.trigger_high) { 
+                $('h1TriggerInfo').style.display = 'block'; 
+                $('h1TriggerLevel').textContent = h1state.trigger_high; 
+            } else { 
+                $('h1TriggerInfo').style.display = 'none'; 
             }
 
-            // Активные H1-сделки
+            // H1-сделки
+            const h1TradesDiv = $('h1ActiveTradesList');
             if (h1state.h1_active_trades && h1state.h1_active_trades.length > 0) {
                 h1TradesDiv.innerHTML = h1state.h1_active_trades.map(t => {
                     const isPartial = t.closed_50;
