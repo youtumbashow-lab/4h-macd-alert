@@ -2,7 +2,7 @@
   "active_trades": [],
   "status": "WAITING_BREAKOUT",
   "macd_filter": false,
-  "last_trigger_date": "2026-12-04",
-  "trigger_high": 53637.54,
-  "trigger_date": "2026-12-04"
+  "last_trigger_date": "2026-12-05",
+  "trigger_high": 45937.5,
+  "trigger_date": "2026-12-05"
 }
