@@ -1,15 +1,7 @@
 {
-  "active_trades": [
-    {
-      "date": "2026-12-08",
-      "entry_price": 48168.0,
-      "stop_loss": 47204.64,
-      "breakeven": false,
-      "closed_50": true
-    }
-  ],
+  "active_trades": [],
   "status": "WAITING_BREAKOUT",
-  "macd_filter": true,
+  "macd_filter": false,
   "last_trigger_date": "2026-12-09",
   "trigger_high": 51100.24,
   "trigger_date": "2026-12-09"
