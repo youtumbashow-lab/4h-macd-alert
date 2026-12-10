@@ -15,8 +15,8 @@
       "_entry_open": 1796799600000
     }
   ],
-  "status": "WAITING_NEXT_TRIGGER",
-  "trigger_high": 48168.0,
-  "last_trigger_date": "2026-12-08",
+  "status": "WAITING_BREAKOUT",
+  "trigger_high": 51100.24,
+  "last_trigger_date": "2026-12-09",
   "h1_trade_opened_date": "2026-12-09"
 }
