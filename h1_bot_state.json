@@ -6,10 +6,17 @@
       "stop_loss": 45478.12,
       "closed_50": true,
       "_entry_open": 1796558400000
+    },
+    {
+      "date": "2026-12-11",
+      "entry_price": 47441.16,
+      "stop_loss": 46966.75,
+      "closed_50": false,
+      "_entry_open": 1797037200000
     }
   ],
-  "status": "WAITING_BREAKOUT",
+  "status": "WAITING_NEXT_TRIGGER",
   "trigger_high": 47441.16,
   "last_trigger_date": "2026-12-11",
-  "h1_trade_opened_date": "2026-12-09"
+  "h1_trade_opened_date": "2026-12-12"
 }
