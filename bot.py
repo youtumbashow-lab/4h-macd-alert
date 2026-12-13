@@ -97,11 +97,12 @@ def main():
     now = datetime.now(timezone.utc).timestamp() * 1000
     dirty = False
 
-    # Получаем 4h и 1d свечи
-    klines_4h = get_klines(SYMBOL, TF_4H, limit=10)
+    klines_4h = get_klines(SYMBOL, TF_4H, limit=200)
     closed_4h = [k for k in klines_4h if k[6] < now]
+    if len(closed_4h) < 55: return log("Мало 4h свечей для MACD")
     last_4h = closed_4h[-1]
     high_4h, low_4h, close_4h = float(last_4h[2]), float(last_4h[3]), float(last_4h[4])
+    macd_val = calculate_macd_signal(closed_4h)
 
     # --- 1. ТРЕЙЛИНГ-СТОП (по дневным свечам) ---
     if state["active_trades"]:
@@ -127,7 +128,6 @@ def main():
 
     # --- 2. СТОП-ЛОСС И ЧАСТИЧНОЕ ЗАКРЫТИЕ (по 4h свечам) ---
     for trade in list(state["active_trades"]):
-        # Проверка на стоп-лосс
         if low_4h <= trade["stop_loss"]:
             msg = f"🔴 СТОП-ЛОСС {trade['date']} на {trade['stop_loss']}"
             send_telegram(msg); send_email("СТОП-ЛОСС", msg)
@@ -136,7 +136,6 @@ def main():
             dirty = True
             continue
         
-        # Проверка на частичное закрытие (если 4h закрылась ниже входа)
         if close_4h < trade["entry_price"] and not trade.get("closed_50", False):
             trade["closed_50"] = True
             msg = f"✂️ Закрыто 50% по сделке {trade['date']} (свеча закрылась ниже уровня входа).\nПродолжаем держать оставшуюся часть."
@@ -147,29 +146,23 @@ def main():
     klines_1d = get_klines(SYMBOL, TF_1D, limit=100)
     closed_1d = [k for k in klines_1d if k[6] < now]
     
-    if len(closed_1d) < 2:
-        return log("Мало дневных свечей")
-        
-    last_daily = closed_1d[-1]
-    daily_open_time = datetime.fromtimestamp(last_daily[0]/1000, tz=timezone.utc)
-    daily_high = float(last_daily[2])
-    trigger_date_str = daily_open_time.strftime("%Y-%m-%d")
+    if len(closed_1d) >= 2:
+        last_daily = closed_1d[-1]
+        daily_open_time = datetime.fromtimestamp(last_daily[0]/1000, tz=timezone.utc)
+        daily_high = float(last_daily[2])
+        trigger_date_str = daily_open_time.strftime("%Y-%m-%d")
 
-    if state["last_trigger_date"] != trigger_date_str:
-        state["last_trigger_date"] = trigger_date_str
-        macd_signal = calculate_macd_signal(closed_1d)
-        condition_met = state["macd_filter"] and (macd_signal < 0) or not state["macd_filter"]
-        
-        if condition_met:
-            state["status"], state["trigger_high"], state["trigger_date"] = "WAITING_BREAKOUT", daily_high, trigger_date_str
-            log(f"Новый триггер установлен: {daily_high}")
-        else:
-            state["status"] = "WAITING_NEXT_TRIGGER"
-            log(f"Триггер отменен (MACD > 0)")
-        dirty = True
-        if dirty:
-            save_json(STATE_PATH, state)
-        return
+        if state["last_trigger_date"] != trigger_date_str:
+            state["last_trigger_date"] = trigger_date_str
+            condition_met = state["macd_filter"] and (macd_val < 0) or not state["macd_filter"]
+            
+            if condition_met:
+                state["status"], state["trigger_high"], state["trigger_date"] = "WAITING_BREAKOUT", daily_high, trigger_date_str
+                log(f"Новый триггер установлен: {daily_high}")
+            else:
+                state["status"] = "WAITING_NEXT_TRIGGER"
+                log(f"Триггер отменен (MACD > 0)")
+            dirty = True
 
     # --- 4. ВХОД (проверяем по 4h свечам) ---
     if state["status"] == "WAITING_BREAKOUT" and "trigger_high" in state and close_4h > state["trigger_high"]:
@@ -190,7 +183,6 @@ def main():
         state["status"], state["macd_filter"] = "WAITING_NEXT_TRIGGER", True
         msg = f"🟢 СДЕЛКА БАЙ {new_trade['entry_price']}, SL {new_trade['stop_loss']}"
         send_telegram(msg); send_email("БАЙ", msg)
-        # Триггер больше не удаляем, чтобы он отображался на сайте
         dirty = True
 
     if dirty:
