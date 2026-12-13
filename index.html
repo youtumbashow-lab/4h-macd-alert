@@ -157,6 +157,17 @@
         <button id="btnH1Disable" class="btn-off" onclick="setH1State(false)">Отключить</button>
       </div>
     </div>
+
+    <div class="bot-control-card">
+      <div class="bot-control-header">
+        <span class="bot-title">H4 Паттерн (2 красные)</span>
+        <span id="h4StatusBadge" class="status-badge status-inactive">Загрузка...</span>
+      </div>
+      <div class="btn-group" style="margin-top: 0;">
+        <button id="btnH4Enable" class="btn-on" onclick="setH4State(true)">Включить</button>
+        <button id="btnH4Disable" class="btn-off" onclick="setH4State(false)">Отключить</button>
+      </div>
+    </div>
     
     <div id="botInfo" style="display: none; margin-top: 1rem;">
       <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">Дневной бот:</h3>
@@ -227,6 +238,8 @@ const CONFIG_PATH = 'bot_config.json';
 const STATE_PATH  = 'bot_state.json';
 const H1_CONFIG_PATH = 'h1_bot_config.json';
 const H1_STATE_PATH  = 'h1_bot_state.json';
+const H4_CONFIG_PATH = 'h4_pattern_config.json';
+const H4_STATE_PATH  = 'h4_pattern_state.json';
 
 const $ = id => document.getElementById(id);
 const tokenKey = 'gh_pat_bot_dashboard';
@@ -388,16 +401,19 @@ async function loadDashboard() {
     if (!getToken()) {
         $('botStatusBadge').textContent = 'Нет токена'; $('botStatusBadge').className = 'status-badge status-inactive';
         $('h1StatusBadge').textContent = 'Нет токена'; $('h1StatusBadge').className = 'status-badge status-inactive';
+        $('h4StatusBadge').textContent = 'Нет токена'; $('h4StatusBadge').className = 'status-badge status-inactive';
         return;
     }
     try {
         const { data: cfg } = await getFile(CONFIG_PATH);
         const { data: h1cfg } = await getFile(H1_CONFIG_PATH);
+        const { data: h4cfg } = await getFile(H4_CONFIG_PATH);
         const { data: state } = await getFile(STATE_PATH);
         const { data: h1state } = await getFile(H1_STATE_PATH);
 
         const masterEnabled = cfg ? cfg.enabled === true : false;
         const h1Enabled = h1cfg ? h1cfg.enabled === true : false;
+        const h4Enabled = h4cfg ? h4cfg.enabled === true : false;
 
         const badge = $('botStatusBadge');
         if (masterEnabled) {
@@ -417,9 +433,20 @@ async function loadDashboard() {
             $('btnH1Enable').classList.remove('btn-disabled'); $('btnH1Disable').classList.add('btn-disabled');
         }
 
+        const h4Badge = $('h4StatusBadge');
+        if (h4Enabled) {
+            h4Badge.textContent = 'ВКЛЮЧЕН'; h4Badge.className = 'status-badge status-active';
+            $('btnH4Enable').classList.add('btn-disabled'); $('btnH4Disable').classList.remove('btn-disabled');
+        } else {
+            h4Badge.textContent = 'ВЫКЛЮЧЕН'; h4Badge.className = 'status-badge status-inactive';
+            $('btnH4Enable').classList.remove('btn-disabled'); $('btnH4Disable').classList.add('btn-disabled');
+        }
+
         if (!masterEnabled) {
             $('btnH1Enable').classList.add('btn-disabled'); $('btnH1Disable').classList.add('btn-disabled');
             h1Badge.textContent = 'Мастер-бот выкл.'; h1Badge.className = 'status-badge status-inactive';
+            $('btnH4Enable').classList.add('btn-disabled'); $('btnH4Disable').classList.add('btn-disabled');
+            h4Badge.textContent = 'Мастер-бот выкл.'; h4Badge.className = 'status-badge status-inactive';
         }
 
         if (state && state.status) {
@@ -518,6 +545,19 @@ async function setH1State(enable) {
         const { sha, data: cfg } = await getFile(H1_CONFIG_PATH);
         const newCfg = { ...(cfg || {}), enabled: enable };
         await putFile(H1_CONFIG_PATH, newCfg, sha, enable ? 'H1 enabled' : 'H1 disabled');
+        await loadDashboard();
+    } catch (e) { alert('Ошибка: ' + e.message); } 
+    finally { btn.textContent = originalText; btn.disabled = false; }
+}
+
+async function setH4State(enable) {
+    if (!getToken()) return alert('Сначала введите токен!');
+    const btn = enable ? $('btnH4Enable') : $('btnH4Disable');
+    const originalText = btn.textContent; btn.textContent = '...'; btn.disabled = true;
+    try {
+        const { sha, data: cfg } = await getFile(H4_CONFIG_PATH);
+        const newCfg = { ...(cfg || {}), enabled: enable };
+        await putFile(H4_CONFIG_PATH, newCfg, sha, enable ? 'H4 enabled' : 'H4 disabled');
         await loadDashboard();
     } catch (e) { alert('Ошибка: ' + e.message); } 
     finally { btn.textContent = originalText; btn.disabled = false; }
