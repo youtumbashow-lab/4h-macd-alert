@@ -192,10 +192,10 @@ def main():
                 len(state["h1_active_trades"]) < MAX_H1_ACTIVE):
                 
                 entry = trigger
-                sl = round(entry * 0.99, 2) # -1%
+                sl = round(entry * 0.99, 2)
                 
                 new_trade = {
-                    "date": prev_daily_date, # <--- ИСПРАВЛЕНО: дата дневной свечи
+                    "date": prev_daily_date,
                     "entry_price": entry,
                     "stop_loss": sl,
                     "closed_50": False,
