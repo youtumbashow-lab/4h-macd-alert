@@ -19,7 +19,7 @@ jobs:
       - name: Установка зависимостей
         run: pip install --quiet requests pandas
 
-      # 1. Запуск основного бота пробоя (bot.py)
+      # 1. Основной бот
       - name: Запуск основного бота (bot.py)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -29,7 +29,7 @@ jobs:
           EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
         run: python bot.py
 
-      # 2. Запуск H1-бота (h1_bot.py)
+      # 2. H1 Бот
       - name: Запуск H1-бота (h1_bot.py)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -39,15 +39,25 @@ jobs:
           EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
         run: python h1_bot.py
 
-      # 3. Сохранение состояний
+      # 3. H4 Паттерн Бот
+      - name: Запуск H4 Паттерн-бота (h4_pattern_bot.py)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_APP_PASSWORD: ${{ secrets.EMAIL_APP_PASSWORD }}
+        run: python h4_pattern_bot.py
+
+      # 4. Сохранение всех стейтов
       - name: Сохранить состояния в репозиторий
         if: always()
         run: |
           git config user.name "macd-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           
-          # Сохраняем только стейты ботов (state.json от macd_alert больше не нужен)
-          git add bot_state.json h1_bot_state.json 2>/dev/null || true
+          # Сохраняем все три стейта
+          git add bot_state.json h1_bot_state.json h4_pattern_state.json 2>/dev/null || true
           
           if git diff --cached --quiet; then
             echo "Изменений нет"
