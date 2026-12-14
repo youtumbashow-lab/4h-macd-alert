@@ -5,18 +5,11 @@
       "entry_price": 47441.16,
       "stop_loss": 46847.93,
       "breakeven": false,
-      "closed_50": false
-    },
-    {
-      "date": "2026-12-12",
-      "entry_price": 48287.99,
-      "stop_loss": 47322.23,
-      "breakeven": false,
       "closed_50": true
     }
   ],
   "status": "WAITING_BREAKOUT",
-  "macd_filter": true,
+  "macd_filter": false,
   "last_trigger_date": "2026-12-13",
   "trigger_high": 48745.12,
   "trigger_date": "2026-12-13"
