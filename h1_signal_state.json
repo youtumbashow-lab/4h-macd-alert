@@ -1,7 +1,7 @@
 {
   "BTCUSDT": {
     "base_key": "1797530400000",
-    "went_below": false,
+    "went_below": true,
     "sent": false
   },
   "STRKUSDT": {
