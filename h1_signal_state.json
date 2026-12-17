@@ -1,5 +1,5 @@
 {
-  "base_candle_key": "1797490800000",
-  "went_below_low": true,
-  "signal_sent": true
+  "base_candle_key": "1797494400000",
+  "went_below_low": false,
+  "signal_sent": false
 }
