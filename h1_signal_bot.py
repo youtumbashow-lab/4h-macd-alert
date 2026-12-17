@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-H1 Сигнал-бот (проверка на ТЕКУЩЕЙ формирующейся свече).
+H1 Сигнал-бот (мульти-символьный: BTCUSDT, STRKUSDT, DOTUSDT).
+
+Логика для каждого символа:
   - База: последняя ЗАКРЫТАЯ H1 свеча (base_high, base_low).
-  - Каждые 15 минут смотрим на ТЕКУЩУЮ (формирующуюся) H1 свечу.
-  - Условие 1: low текущей < base_low → went_below_low = True (сохраняется в state).
-  - Условие 2: ПОСЛЕ этого (на этой же текущей свече, при следующих проверках)
-              high текущей >= base_high - 100 → сигнал.
-  - При смене базовой свечи (закрылась текущая) — флаги сбрасываются.
-  - MACD 4h signal < 0 обязателен.
-  - Один сигнал на базовую свечу (флаг signal_sent).
+  - OFFSET = base_high * 0.0022 (0.22%).
+  - Условие 1: low текущей формирующейся H1 < base_low → went_below = True (в state).
+  - Условие 2: после этого high текущей >= base_high - OFFSET → сигнал.
+  - MACD(12/46/9) signal по 4h < 0 для этого символа — обязателен.
+  - Один сигнал на базу (sent = True).
+  - При смене базы — сброс флагов только для этого символа.
 """
 
 import json, os, smtplib, ssl, subprocess, sys
@@ -25,10 +26,10 @@ STATE_PATH = BASE_DIR / "h1_signal_state.json"
 MASTER_CONFIG_PATH = BASE_DIR / "bot_config.json"
 
 BINANCE_KLINE_URL = "https://data-api.binance.vision/api/v3/klines"
-SYMBOL = "BTCUSDT"
+SYMBOLS = ["BTCUSDT", "STRKUSDT", "DOTUSDT"]
 TF_4H = "4h"
 TF_1H = "1h"
-OFFSET = 100.0
+OFFSET_PCT = 0.0022  # 0.22% от base_high
 
 def log(msg: str) -> None:
     stamp = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
@@ -88,7 +89,7 @@ def notify(subject: str, body: str) -> None:
 
 def get_klines(symbol, interval, limit=100):
     r = requests.get(BINANCE_KLINE_URL, params={"symbol": symbol, "interval": interval, "limit": limit}, timeout=30)
-    if r.status_code != 200: raise RuntimeError(f"Binance HTTP {r.status_code}")
+    if r.status_code != 200: raise RuntimeError(f"Binance HTTP {r.status_code} for {symbol}")
     return r.json()
 
 def _ema(values, period):
@@ -108,97 +109,125 @@ def calculate_macd_signal(klines):
 def _open_ms(k): return int(k[0])
 def _close_ms(k): return int(k[6])
 
+def fmt_price(p: float) -> str:
+    if p >= 1000: return f"{p:.2f}"
+    if p >= 1: return f"{p:.4f}"
+    return f"{p:.6f}".rstrip("0").rstrip(".")
+
+def process_symbol(symbol: str, state: dict, now_ms: int) -> bool:
+    """Обрабатывает один символ. Возвращает True, если state изменился."""
+    sym_state = state.get(symbol, {})
+    sym_state.setdefault("base_key", "")
+    sym_state.setdefault("went_below", False)
+    sym_state.setdefault("sent", False)
+    state[symbol] = sym_state
+
+    dirty = False
+
+    # MACD 4h
+    try:
+        klines_4h = get_klines(symbol, TF_4H, limit=200)
+    except Exception as e:
+        log(f"[{symbol}] Не удалось получить 4h: {e}")
+        return False
+    closed_4h = [k for k in klines_4h if _close_ms(k) < now_ms]
+    if len(closed_4h) < 55:
+        log(f"[{symbol}] Мало закрытых 4h для MACD")
+        return False
+    macd_sig = calculate_macd_signal(closed_4h)
+    macd_ok = macd_sig < 0
+    log(f"[{symbol}] MACD signal(4h)={macd_sig:.4f}, macd_ok={macd_ok}")
+
+    # H1
+    try:
+        klines_1h = get_klines(symbol, TF_1H, limit=10)
+    except Exception as e:
+        log(f"[{symbol}] Не удалось получить 1h: {e}")
+        return False
+    closed_1h = [k for k in klines_1h if _close_ms(k) < now_ms]
+    current_1h = [k for k in klines_1h if _close_ms(k) >= now_ms]
+    if not closed_1h:
+        log(f"[{symbol}] Нет закрытых H1")
+        return False
+    if not current_1h:
+        log(f"[{symbol}] Нет текущей H1 — пропуск")
+        return False
+
+    base = closed_1h[-1]
+    base_key = str(_open_ms(base))
+    base_high = float(base[2])
+    base_low = float(base[3])
+    offset = base_high * OFFSET_PCT
+    target = base_high - offset
+
+    cur = current_1h[0]
+    cur_low = float(cur[3])
+    cur_high = float(cur[2])
+
+    # Смена базы → сброс только для этого символа
+    if sym_state["base_key"] != base_key:
+        sym_state["base_key"] = base_key
+        sym_state["went_below"] = False
+        sym_state["sent"] = False
+        log(f"[{symbol}] Новая база: high={fmt_price(base_high)}, low={fmt_price(base_low)}, target={fmt_price(target)} (offset={fmt_price(offset)})")
+        dirty = True
+
+    if sym_state["sent"]:
+        log(f"[{symbol}] Сигнал уже отправлен на эту базу")
+        return dirty
+
+    # Условие 1
+    if not sym_state["went_below"]:
+        if cur_low < base_low:
+            sym_state["went_below"] = True
+            log(f"[{symbol}] Цена опустилась ниже low базы ({fmt_price(base_low)}). Текущий low={fmt_price(cur_low)}")
+            dirty = True
+        else:
+            log(f"[{symbol}] Ждём low < {fmt_price(base_low)} (текущий low={fmt_price(cur_low)})")
+
+    # Условие 2
+    if sym_state["went_below"]:
+        if cur_high >= target:
+            if macd_ok:
+                msg = (
+                    f"🔔 {symbol} H1: цена у хая последней свечи −{fmt_price(offset)}$\n"
+                    f"База: high={fmt_price(base_high)}, low={fmt_price(base_low)}\n"
+                    f"Цель: {fmt_price(target)}\n"
+                    f"Текущая свеча: high={fmt_price(cur_high)}, low={fmt_price(cur_low)}"
+                )
+                notify(f"{symbol} H1 Signal", msg)
+                log(f"[{symbol}] {msg}")
+                sym_state["sent"] = True
+                dirty = True
+            else:
+                log(f"[{symbol}] Условия выполнены, но MACD не OK — пропуск")
+        else:
+            log(f"[{symbol}] Ждём high >= {fmt_price(target)} (текущий high={fmt_price(cur_high)})")
+
+    return dirty
+
 def main():
     master = load_json(MASTER_CONFIG_PATH, {"enabled": False})
     if not master.get("enabled"): return log("Мастер-бот выключен")
-    
-    cfg = load_json(CONFIG_PATH, {"enabled": False})
-    if not cfg.get("enabled"): return log("H1 Сигнал-бот выключен")
+
+    cfg = load_json(CONFIG_PATH, {"BTCUSDT": False, "STRKUSDT": False, "DOTUSDT": False})
 
     state = load_json(STATE_PATH, {})
-    state.setdefault("base_candle_key", "")
-    state.setdefault("went_below_low", False)
-    state.setdefault("signal_sent", False)
-
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    dirty = False
 
-    # MACD по 4h
-    try:
-        klines_4h = get_klines(SYMBOL, TF_4H, limit=200)
-    except Exception as e:
-        return log(f"Не удалось получить 4h для MACD: {e}")
-    closed_4h = [k for k in klines_4h if _close_ms(k) < now_ms]
-    if len(closed_4h) < 55:
-        return log("Мало закрытых 4h-свечей для MACD")
-    macd_ok = calculate_macd_signal(closed_4h) < 0
-    log(f"MACD signal(4h)={calculate_macd_signal(closed_4h):.2f}, macd_ok={macd_ok}")
+    any_dirty = False
+    for symbol in SYMBOLS:
+        if not cfg.get(symbol, False):
+            log(f"[{symbol}] Выключен тумблером — пропуск")
+            continue
+        try:
+            dirty = process_symbol(symbol, state, now_ms)
+            if dirty:
+                any_dirty = True
+        except Exception as e:
+            log(f"[{symbol}] Ошибка обработки: {e}")
 
-    # H1 свечи
-    try:
-        klines_1h = get_klines(SYMBOL, TF_1H, limit=10)
-    except Exception as e:
-        return log(f"Не удалось получить 1h: {e}")
-
-    closed_1h = [k for k in klines_1h if _close_ms(k) < now_ms]
-    current_1h = [k for k in klines_1h if _close_ms(k) >= now_ms]
-    if len(closed_1h) < 1: return log("Нет закрытых H1 свечей.")
-    if len(current_1h) < 1:
-        # Текущей свечи нет (прямо на границе закрытия/открытия) — пропускаем
-        return log("Нет текущей формирующейся H1 свечи — пропускаем")
-
-    # База = последняя ЗАКРЫТАЯ H1
-    base_candle = closed_1h[-1]
-    base_key = str(_open_ms(base_candle))
-    base_high = float(base_candle[2])
-    base_low = float(base_candle[3])
-    target_level = base_high - OFFSET
-
-    # Текущая формирующаяся H1
-    current = current_1h[0]
-    cur_low = float(current[3])
-    cur_high = float(current[2])
-
-    # Смена базовой свечи → сбрасываем флаги
-    if state["base_candle_key"] != base_key:
-        state["base_candle_key"] = base_key
-        state["went_below_low"] = False
-        state["signal_sent"] = False
-        log(f"Новая база: high={base_high}, low={base_low}, цель={target_level}")
-        dirty = True
-
-    if state["signal_sent"]:
-        log("Сигнал на эту базу уже отправлен")
-    else:
-        # Условие 1: low текущей свечи ниже low базы
-        if not state["went_below_low"]:
-            if cur_low < base_low:
-                state["went_below_low"] = True
-                log(f"Цена опустилась ниже low базы ({base_low}). Текущий low={cur_low}")
-                dirty = True
-            else:
-                log(f"Ждём low < {base_low} (текущий low={cur_low})")
-
-        # Условие 2: если went_below_low уже True → проверяем high текущей свечи
-        if state["went_below_low"]:
-            if cur_high >= target_level:
-                if macd_ok:
-                    msg = (
-                        f"🔔 H1: цена у хая последней свечи −100$\n"
-                        f"База: high={base_high}, low={base_low}\n"
-                        f"Цель: {target_level}\n"
-                        f"Текущая свеча: high={cur_high}, low={cur_low}"
-                    )
-                    notify("H1 Signal", msg)
-                    log(msg)
-                    state["signal_sent"] = True
-                    dirty = True
-                else:
-                    log("Условия выполнены, но MACD не OK — сигнал пропущен")
-            else:
-                log(f"Ждём high >= {target_level} (текущий high={cur_high})")
-
-    if dirty:
+    if any_dirty:
         save_json(STATE_PATH, state)
         commit_files_to_repo(["h1_signal_state.json"])
 
