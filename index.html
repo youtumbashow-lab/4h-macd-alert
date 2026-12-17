@@ -158,14 +158,39 @@
       </div>
     </div>
 
+    <!-- H1 Сигнал: BTC -->
     <div class="bot-control-card">
       <div class="bot-control-header">
-        <span class="bot-title">H1 Сигнал (Хай −100$)</span>
-        <span id="h1SigStatusBadge" class="status-badge status-inactive">Загрузка...</span>
+        <span class="bot-title">H1 Сигнал BTC (−0.22%)</span>
+        <span id="sigBtcBadge" class="status-badge status-inactive">Загрузка...</span>
       </div>
       <div class="btn-group" style="margin-top: 0;">
-        <button id="btnH1SigEnable" class="btn-on" onclick="setH1SigState(true)">Включить</button>
-        <button id="btnH1SigDisable" class="btn-off" onclick="setH1SigState(false)">Отключить</button>
+        <button id="btnSigBtcOn" class="btn-on" onclick="setSigState('BTCUSDT', true)">Включить</button>
+        <button id="btnSigBtcOff" class="btn-off" onclick="setSigState('BTCUSDT', false)">Отключить</button>
+      </div>
+    </div>
+
+    <!-- H1 Сигнал: STRK -->
+    <div class="bot-control-card">
+      <div class="bot-control-header">
+        <span class="bot-title">H1 Сигнал STRK (−0.22%)</span>
+        <span id="sigStrkBadge" class="status-badge status-inactive">Загрузка...</span>
+      </div>
+      <div class="btn-group" style="margin-top: 0;">
+        <button id="btnSigStrkOn" class="btn-on" onclick="setSigState('STRKUSDT', true)">Включить</button>
+        <button id="btnSigStrkOff" class="btn-off" onclick="setSigState('STRKUSDT', false)">Отключить</button>
+      </div>
+    </div>
+
+    <!-- H1 Сигнал: DOT -->
+    <div class="bot-control-card">
+      <div class="bot-control-header">
+        <span class="bot-title">H1 Сигнал DOT (−0.22%)</span>
+        <span id="sigDotBadge" class="status-badge status-inactive">Загрузка...</span>
+      </div>
+      <div class="btn-group" style="margin-top: 0;">
+        <button id="btnSigDotOn" class="btn-on" onclick="setSigState('DOTUSDT', true)">Включить</button>
+        <button id="btnSigDotOff" class="btn-off" onclick="setSigState('DOTUSDT', false)">Отключить</button>
       </div>
     </div>
     
