@@ -136,6 +136,7 @@
   <h1>Breakout Bot Dashboard</h1>
 
   <div class="card">
+    <!-- Основной бот -->
     <div class="bot-control-card">
       <div class="bot-control-header">
         <span class="bot-title">Основной бот (Дневной пробой)</span>
@@ -147,6 +148,7 @@
       </div>
     </div>
 
+    <!-- H1 бот -->
     <div class="bot-control-card">
       <div class="bot-control-header">
         <span class="bot-title">H1-бот (Пробой + Лимит)</span>
@@ -193,7 +195,8 @@
         <button id="btnSigDotOff" class="btn-off" onclick="setSigState('DOTUSDT', false)">Отключить</button>
       </div>
     </div>
-    
+
+    <!-- Информация о работе ботов -->
     <div id="botInfo" style="display: none; margin-top: 1rem;">
       <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">Дневной бот:</h3>
       <div class="info-grid">
@@ -234,6 +237,7 @@
     <p id="globalStatus" class="muted"></p>
   </div>
 
+  <!-- БЛОК С ГРАФИКОМ -->
   <div class="card">
     <div class="row" style="justify-content: space-between; margin-bottom: 1rem;">
       <h2 style="font-size: 1.1rem; margin: 0;">BTC/USDT</h2>
@@ -426,7 +430,9 @@ async function loadDashboard() {
     if (!getToken()) {
         $('botStatusBadge').textContent = 'Нет токена'; $('botStatusBadge').className = 'status-badge status-inactive';
         $('h1StatusBadge').textContent = 'Нет токена'; $('h1StatusBadge').className = 'status-badge status-inactive';
-        $('h1SigStatusBadge').textContent = 'Нет токена'; $('h1SigStatusBadge').className = 'status-badge status-inactive';
+        $('sigBtcBadge').textContent = 'Нет токена'; $('sigBtcBadge').className = 'status-badge status-inactive';
+        $('sigStrkBadge').textContent = 'Нет токена'; $('sigStrkBadge').className = 'status-badge status-inactive';
+        $('sigDotBadge').textContent = 'Нет токена'; $('sigDotBadge').className = 'status-badge status-inactive';
         return;
     }
     try {
@@ -438,7 +444,6 @@ async function loadDashboard() {
 
         const masterEnabled = cfg ? cfg.enabled === true : false;
         const h1Enabled = h1cfg ? h1cfg.enabled === true : false;
-        const h1SigEnabled = h1sigcfg ? h1sigcfg.enabled === true : false;
 
         const badge = $('botStatusBadge');
         if (masterEnabled) {
@@ -458,20 +463,34 @@ async function loadDashboard() {
             $('btnH1Enable').classList.remove('btn-disabled'); $('btnH1Disable').classList.add('btn-disabled');
         }
 
-        const h1SigBadge = $('h1SigStatusBadge');
-        if (h1SigEnabled) {
-            h1SigBadge.textContent = 'ВКЛЮЧЕН'; h1SigBadge.className = 'status-badge status-active';
-            $('btnH1SigEnable').classList.add('btn-disabled'); $('btnH1SigDisable').classList.remove('btn-disabled');
-        } else {
-            h1SigBadge.textContent = 'ВЫКЛЮЧЕН'; h1SigBadge.className = 'status-badge status-inactive';
-            $('btnH1SigEnable').classList.remove('btn-disabled'); $('btnH1SigDisable').classList.add('btn-disabled');
-        }
-
         if (!masterEnabled) {
             $('btnH1Enable').classList.add('btn-disabled'); $('btnH1Disable').classList.add('btn-disabled');
             h1Badge.textContent = 'Мастер-бот выкл.'; h1Badge.className = 'status-badge status-inactive';
-            $('btnH1SigEnable').classList.add('btn-disabled'); $('btnH1SigDisable').classList.add('btn-disabled');
-            h1SigBadge.textContent = 'Мастер-бот выкл.'; h1SigBadge.className = 'status-badge status-inactive';
+        }
+
+        // --- H1 Signal (3 символа) ---
+        const sigSymbols = [
+            { sym: 'BTCUSDT',  badgeId: 'sigBtcBadge',  onId: 'btnSigBtcOn',  offId: 'btnSigBtcOff'  },
+            { sym: 'STRKUSDT', badgeId: 'sigStrkBadge', onId: 'btnSigStrkOn', offId: 'btnSigStrkOff' },
+            { sym: 'DOTUSDT',  badgeId: 'sigDotBadge',  onId: 'btnSigDotOn',  offId: 'btnSigDotOff'  },
+        ];
+        for (const s of sigSymbols) {
+            const b = $(s.badgeId);
+            const on = $(s.onId);
+            const off = $(s.offId);
+            const enabled = h1sigcfg ? h1sigcfg[s.sym] === true : false;
+
+            if (enabled) {
+                b.textContent = 'ВКЛЮЧЕН'; b.className = 'status-badge status-active';
+                on.classList.add('btn-disabled'); off.classList.remove('btn-disabled');
+            } else {
+                b.textContent = 'ВЫКЛЮЧЕН'; b.className = 'status-badge status-inactive';
+                on.classList.remove('btn-disabled'); off.classList.add('btn-disabled');
+            }
+            if (!masterEnabled) {
+                on.classList.add('btn-disabled'); off.classList.add('btn-disabled');
+                b.textContent = 'Мастер-бот выкл.'; b.className = 'status-badge status-inactive';
+            }
         }
 
         if (state && state.status) {
@@ -575,17 +594,14 @@ async function setH1State(enable) {
     finally { btn.textContent = originalText; btn.disabled = false; }
 }
 
-async function setH1SigState(enable) {
+async function setSigState(symbol, enable) {
     if (!getToken()) return alert('Сначала введите токен!');
-    const btn = enable ? $('btnH1SigEnable') : $('btnH1SigDisable');
-    const originalText = btn.textContent; btn.textContent = '...'; btn.disabled = true;
     try {
         const { sha, data: cfg } = await getFile(H1_SIG_CONFIG_PATH);
-        const newCfg = { ...(cfg || {}), enabled: enable };
-        await putFile(H1_SIG_CONFIG_PATH, newCfg, sha, enable ? 'H1 Signal enabled' : 'H1 Signal disabled');
+        const newCfg = { ...(cfg || {}), [symbol]: enable };
+        await putFile(H1_SIG_CONFIG_PATH, newCfg, sha, `${symbol} signal ${enable ? 'enabled' : 'disabled'}`);
         await loadDashboard();
-    } catch (e) { alert('Ошибка: ' + e.message); } 
-    finally { btn.textContent = originalText; btn.disabled = false; }
+    } catch (e) { alert('Ошибка: ' + e.message); }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
