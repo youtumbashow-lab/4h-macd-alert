@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-H1 Сигнал-бот.
-Логика:
-  - Последняя закрытая H1 свеча даёт базу: last_high, last_low.
-  - Ждём: сначала low любой последующей (включая формирующуюся) свечи < last_low.
-  - Затем: high любой последующей (включая формирующуюся) свечи >= last_high - 100.
-  - Если оба условия выполнены и macd_ok (signal 4h < 0 или macd_filter=False) → сигнал.
+H1 Сигнал-бот (исправленная логика).
+  - База: последняя ЗАКРЫТАЯ H1 свеча (last_high, last_low).
+  - Сначала ищем свечу (после базовой, включая формирующуюся),
+    у которой low < last_low → ставим флаг went_below_low = True.
+  - Затем ищем свечу (после этой, либо ту же, если high успел),
+    у которой high >= last_high - 100 → сигнал.
+  - MACD 4h signal < 0 (или macd_filter=False) обязателен.
   - Один сигнал на базовую свечу.
 """
 
@@ -116,11 +117,12 @@ def main():
     state = load_json(STATE_PATH, {})
     state.setdefault("base_candle_key", "")
     state.setdefault("went_below_low", False)
+    state.setdefault("signal_sent", False)
 
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     dirty = False
 
-    # MACD по 4h (фильтр)
+    # MACD по 4h
     try:
         klines_4h = get_klines(SYMBOL, TF_4H, limit=200)
     except Exception as e:
@@ -131,16 +133,15 @@ def main():
     macd_ok = calculate_macd_signal(closed_4h) < 0
     log(f"MACD signal(4h)={calculate_macd_signal(closed_4h):.2f}, macd_ok={macd_ok}")
 
-    # Получаем H1 свечи (включая формирующуюся)
+    # H1 свечи (закрытые + текущая формирующаяся)
     try:
         klines_1h = get_klines(SYMBOL, TF_1H, limit=48)
     except Exception as e:
         return log(f"Не удалось получить 1h: {e}")
 
-    # Закрытые и текущая (формирующаяся)
     closed_1h = [k for k in klines_1h if _close_ms(k) < now_ms]
-    if len(closed_1h) < 1: return log("Нет закрытых H1 свечей.")
     current_1h = [k for k in klines_1h if _close_ms(k) >= now_ms]
+    if len(closed_1h) < 1: return log("Нет закрытых H1 свечей.")
 
     base_candle = closed_1h[-1]
     base_key = str(_open_ms(base_candle))
@@ -148,38 +149,50 @@ def main():
     base_low = float(base_candle[3])
     target_level = base_high - OFFSET
 
-    # Если базовая свеча изменилась — сбрасываем состояние
+    # Смена базовой свечи — сбрасываем флаги
     if state["base_candle_key"] != base_key:
         state["base_candle_key"] = base_key
         state["went_below_low"] = False
+        state["signal_sent"] = False
         dirty = True
 
-    # Проверяем все последующие свечи (после базовой), включая формирующуюся
+    # Свечи ПОСЛЕ базовой в хронологическом порядке (закрытые + текущая)
     subsequent = closed_1h[1:] + current_1h
 
-    for k in subsequent:
-        k_low = float(k[3])
-        k_high = float(k[2])
+    # Если сигнал на эту базу уже отправлен — дальше не проверяем
+    if state["signal_sent"]:
+        log("Сигнал на эту базовую свечу уже отправлен")
+    else:
+        for k in subsequent:
+            k_open_ms = _open_ms(k)
+            k_low = float(k[3])
+            k_high = float(k[2])
 
-        # 1) Сначала цена опускалась ниже base_low
-        if not state["went_below_low"]:
-            if k_low < base_low:
-                state["went_below_low"] = True
-                log(f"Цена опустилась ниже low базовой свечи ({base_low})")
-                dirty = True
-            continue  # пока не сходили вниз — не проверяем хай
+            # 1) Ищем момент, когда цена опустилась ниже base_low
+            if not state["went_below_low"]:
+                if k_low < base_low:
+                    state["went_below_low"] = True
+                    log(f"Цена опустилась ниже low базовой свечи ({base_low}) на свече open={k_open_ms}")
+                    dirty = True
+                # Пока не сходили вниз — высокие уровни не проверяем
+                continue
 
-        # 2) После этого цена дошла до base_high - 100
-        if k_high >= target_level:
-            if macd_ok:
-                msg = f"🔔 H1: цена у хая последней свечи −100$\nБаза: high={base_high}, low={base_low}\nЦель: {target_level}"
-                notify("H1 Signal", msg)
-                log(msg)
-                state["base_candle_key"] = ""  # чтобы не спамить на эту же базу
-                dirty = True
-            else:
-                log("Условия выполнены, но MACD не OK — сигнал пропущен")
-            break
+            # 2) После того как сходили вниз, проверяем, достигла ли цена target_level
+            if k_high >= target_level:
+                if macd_ok:
+                    msg = (
+                        f"🔔 H1: цена у хая последней свечи −100$\n"
+                        f"База: high={base_high}, low={base_low}\n"
+                        f"Цель: {target_level}\n"
+                        f"Текущая свеча: high={k_high}, low={k_low}"
+                    )
+                    notify("H1 Signal", msg)
+                    log(msg)
+                    state["signal_sent"] = True
+                    dirty = True
+                else:
+                    log("Условия выполнены, но MACD не OK — сигнал пропущен")
+                break
 
     if dirty:
         save_json(STATE_PATH, state)
