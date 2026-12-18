@@ -1,16 +1,16 @@
 {
   "BTCUSDT": {
-    "base_key": "1797598800000",
+    "base_key": "1797602400000",
     "went_below": false,
     "sent": false
   },
   "STRKUSDT": {
-    "base_key": "1797598800000",
-    "went_below": true,
-    "sent": true
+    "base_key": "1797602400000",
+    "went_below": false,
+    "sent": false
   },
   "DOTUSDT": {
-    "base_key": "1797598800000",
+    "base_key": "1797602400000",
     "went_below": false,
     "sent": false
   }
