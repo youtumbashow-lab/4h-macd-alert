@@ -8,9 +8,9 @@
       "closed_50": false
     }
   ],
-  "status": "WAITING_NEXT_TRIGGER",
+  "status": "WAITING_BREAKOUT",
   "macd_filter": true,
-  "last_trigger_date": "2026-12-18",
-  "trigger_high": 46222.0,
-  "trigger_date": "2026-12-18"
+  "last_trigger_date": "2026-12-19",
+  "trigger_high": 47478.0,
+  "trigger_date": "2026-12-19"
 }
