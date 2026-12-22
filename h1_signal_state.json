@@ -6,7 +6,7 @@
   },
   "STRKUSDT": {
     "base_key": "1797933600000",
-    "went_below": false,
+    "went_below": true,
     "sent": false
   },
   "DOTUSDT": {
