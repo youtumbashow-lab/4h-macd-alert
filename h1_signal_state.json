@@ -12,6 +12,6 @@
   "DOTUSDT": {
     "base_key": "1798070400000",
     "went_below": true,
-    "sent": false
+    "sent": true
   }
 }
