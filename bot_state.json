@@ -1,7 +1,15 @@
 {
-  "active_trades": [],
-  "status": "WAITING_RETEST",
-  "macd_filter": false,
+  "active_trades": [
+    {
+      "date": "2026-12-23",
+      "entry_price": 48146.68,
+      "stop_loss": 47183.75,
+      "breakeven": false,
+      "closed_50": false
+    }
+  ],
+  "status": "WAITING_NEXT_TRIGGER",
+  "macd_filter": true,
   "last_trigger_date": "2026-12-23",
   "trigger_high": 48146.68,
   "trigger_date": "2026-12-23"
