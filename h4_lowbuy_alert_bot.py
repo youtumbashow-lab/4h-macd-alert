@@ -4,7 +4,9 @@
 H4 LowBuy Alert Bot (BTCUSDT).
 - База: low последней ЗАКРЫТОЙ H4 свечи.
 - Триггер: base_low * (1 - 0.005)  (на 0.5% ниже low).
-- Если текущая цена (ticker/price) < триггера → сигнал (один раз на H4-базу).
+- Проверка: все H1-свечи ПОСЛЕ закрытия базовой H4 (включая формирующуюся).
+  Если min(low) этих H1 < target → сигнал.
+- Один сигнал на каждую H4-базу.
 - Без MACD.
 """
 
@@ -21,9 +23,9 @@ STATE_PATH = BASE_DIR / "h4_lowbuy_alert_state.json"
 MASTER_CONFIG_PATH = BASE_DIR / "bot_config.json"
 
 BINANCE_KLINE_URL = "https://data-api.binance.vision/api/v3/klines"
-BINANCE_PRICE_URL = "https://data-api.binance.vision/api/v3/ticker/price"
 SYMBOL = "BTCUSDT"
 TF_4H = "4h"
+TF_1H = "1h"
 DROP_PCT = 0.005  # 0.5%
 
 def log(msg: str) -> None:
@@ -82,15 +84,10 @@ def notify(subject: str, body: str) -> None:
     send_telegram(body)
     send_email(subject, body)
 
-def get_klines(symbol, interval, limit=10):
+def get_klines(symbol, interval, limit=100):
     r = requests.get(BINANCE_KLINE_URL, params={"symbol": symbol, "interval": interval, "limit": limit}, timeout=30)
     if r.status_code != 200: raise RuntimeError(f"Binance klines HTTP {r.status_code}")
     return r.json()
-
-def get_price(symbol):
-    r = requests.get(BINANCE_PRICE_URL, params={"symbol": symbol}, timeout=30)
-    if r.status_code != 200: raise RuntimeError(f"Binance price HTTP {r.status_code}")
-    return float(r.json()["price"])
 
 def _open_ms(k): return int(k[0])
 def _close_ms(k): return int(k[6])
@@ -112,6 +109,7 @@ def main():
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     dirty = False
 
+    # H4: база
     try:
         klines_4h = get_klines(SYMBOL, TF_4H, limit=10)
     except Exception as e:
@@ -121,6 +119,7 @@ def main():
 
     base = closed_4h[-1]
     base_key = str(_open_ms(base))
+    base_close_ms = _close_ms(base)
     base_low = float(base[3])
     target = round(base_low * (1 - DROP_PCT), 2)
 
@@ -133,29 +132,36 @@ def main():
     if state["sent"]:
         log("Сигнал на эту H4-базу уже отправлен")
     else:
+        # H1 после закрытия базовой H4 (включая формирующуюся)
         try:
-            price = get_price(SYMBOL)
+            klines_1h = get_klines(SYMBOL, TF_1H, limit=48)
         except Exception as e:
-            return log(f"Не удалось получить цену: {e}")
-        log(f"Текущая цена={fmt(price)} vs target={fmt(target)}")
+            return log(f"Не удалось получить 1h: {e}")
 
-        if price < target:
-            msg = (
-                f"🔻 H4 LowBuy Alert (BTCUSDT)\n"
-                f"Цена опустилась ниже low последней H4 на 0.5%\n"
-                f"Base low: {fmt(base_low)}\n"
-                f"Target: {fmt(target)}\n"
-                f"Текущая цена: {fmt(price)}"
-            )
-            # Сначала фиксируем sent и сохраняем, потом отправляем
-            state["sent"] = True
-            save_json(STATE_PATH, state)
-            commit_files_to_repo(["h4_lowbuy_alert_state.json"])
-            notify("H4 LowBuy Alert", msg)
-            log(msg)
-            dirty = False  # уже сохранили
+        subsequent_h1 = [k for k in klines_1h if _open_ms(k) >= base_close_ms]
+        if not subsequent_h1:
+            log("Нет H1-свечей после закрытия базовой H4 (ждём)")
         else:
-            log("Цена ещё не опустилась ниже target")
+            min_low = min(float(k[3]) for k in subsequent_h1)
+            log(f"Min low H1 после базы = {fmt(min_low)} vs target={fmt(target)}")
+
+            if min_low < target:
+                msg = (
+                    f"🔻 H4 LowBuy Alert (BTCUSDT)\n"
+                    f"Цена опустилась ниже low последней H4 на 0.5%\n"
+                    f"Base low: {fmt(base_low)}\n"
+                    f"Target: {fmt(target)}\n"
+                    f"Min low H1 после базы: {fmt(min_low)}"
+                )
+                # Сначала фиксируем sent и сохраняем, потом отправляем
+                state["sent"] = True
+                save_json(STATE_PATH, state)
+                commit_files_to_repo(["h4_lowbuy_alert_state.json"])
+                notify("H4 LowBuy Alert", msg)
+                log(msg)
+                dirty = False  # уже сохранили
+            else:
+                log("Цена ещё не опустилась ниже target")
 
     if dirty:
         save_json(STATE_PATH, state)
