@@ -10,7 +10,7 @@
   ],
   "status": "WAITING_NEXT_TRIGGER",
   "macd_filter": true,
-  "last_trigger_date": "2026-12-23",
+  "last_trigger_date": "2026-12-24",
   "trigger_high": 48146.68,
   "trigger_date": "2026-12-23"
 }
