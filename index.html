@@ -196,6 +196,18 @@
       </div>
     </div>
 
+    <!-- H4 LowBuy Alert -->
+    <div class="bot-control-card">
+      <div class="bot-control-header">
+        <span class="bot-title">H4 LowBuy Alert (−0.5%)</span>
+        <span id="lowbuyBadge" class="status-badge status-inactive">Загрузка...</span>
+      </div>
+      <div class="btn-group" style="margin-top: 0;">
+        <button id="btnLowbuyOn" class="btn-on" onclick="setLowbuyState(true)">Включить</button>
+        <button id="btnLowbuyOff" class="btn-off" onclick="setLowbuyState(false)">Отключить</button>
+      </div>
+    </div>
+
     <!-- Информация о работе ботов -->
     <div id="botInfo" style="display: none; margin-top: 1rem;">
       <h3 style="font-size: 1rem; color: #fff; margin-bottom: 0.5rem;">Дневной бот:</h3>
@@ -269,6 +281,7 @@ const H1_CONFIG_PATH = 'h1_bot_config.json';
 const H1_STATE_PATH  = 'h1_bot_state.json';
 const H1_SIG_CONFIG_PATH = 'h1_signal_config.json';
 const H1_SIG_STATE_PATH  = 'h1_signal_state.json';
+const LOWBUY_CONFIG_PATH = 'h4_lowbuy_alert_config.json';
 
 const $ = id => document.getElementById(id);
 const tokenKey = 'gh_pat_bot_dashboard';
@@ -433,17 +446,20 @@ async function loadDashboard() {
         $('sigBtcBadge').textContent = 'Нет токена'; $('sigBtcBadge').className = 'status-badge status-inactive';
         $('sigStrkBadge').textContent = 'Нет токена'; $('sigStrkBadge').className = 'status-badge status-inactive';
         $('sigDotBadge').textContent = 'Нет токена'; $('sigDotBadge').className = 'status-badge status-inactive';
+        $('lowbuyBadge').textContent = 'Нет токена'; $('lowbuyBadge').className = 'status-badge status-inactive';
         return;
     }
     try {
         const { data: cfg } = await getFile(CONFIG_PATH);
         const { data: h1cfg } = await getFile(H1_CONFIG_PATH);
         const { data: h1sigcfg } = await getFile(H1_SIG_CONFIG_PATH);
+        const { data: lowbuycfg } = await getFile(LOWBUY_CONFIG_PATH);
         const { data: state } = await getFile(STATE_PATH);
         const { data: h1state } = await getFile(H1_STATE_PATH);
 
         const masterEnabled = cfg ? cfg.enabled === true : false;
         const h1Enabled = h1cfg ? h1cfg.enabled === true : false;
+        const lowbuyEnabled = lowbuycfg ? lowbuycfg.enabled === true : false;
 
         const badge = $('botStatusBadge');
         if (masterEnabled) {
@@ -468,7 +484,6 @@ async function loadDashboard() {
             h1Badge.textContent = 'Мастер-бот выкл.'; h1Badge.className = 'status-badge status-inactive';
         }
 
-        // --- H1 Signal (3 символа) ---
         const sigSymbols = [
             { sym: 'BTCUSDT',  badgeId: 'sigBtcBadge',  onId: 'btnSigBtcOn',  offId: 'btnSigBtcOff'  },
             { sym: 'STRKUSDT', badgeId: 'sigStrkBadge', onId: 'btnSigStrkOn', offId: 'btnSigStrkOff' },
@@ -491,6 +506,20 @@ async function loadDashboard() {
                 on.classList.add('btn-disabled'); off.classList.add('btn-disabled');
                 b.textContent = 'Мастер-бот выкл.'; b.className = 'status-badge status-inactive';
             }
+        }
+
+        // H4 LowBuy
+        const lbBadge = $('lowbuyBadge');
+        if (lowbuyEnabled) {
+            lbBadge.textContent = 'ВКЛЮЧЕН'; lbBadge.className = 'status-badge status-active';
+            $('btnLowbuyOn').classList.add('btn-disabled'); $('btnLowbuyOff').classList.remove('btn-disabled');
+        } else {
+            lbBadge.textContent = 'ВЫКЛЮЧЕН'; lbBadge.className = 'status-badge status-inactive';
+            $('btnLowbuyOn').classList.remove('btn-disabled'); $('btnLowbuyOff').classList.add('btn-disabled');
+        }
+        if (!masterEnabled) {
+            $('btnLowbuyOn').classList.add('btn-disabled'); $('btnLowbuyOff').classList.add('btn-disabled');
+            lbBadge.textContent = 'Мастер-бот выкл.'; lbBadge.className = 'status-badge status-inactive';
         }
 
         if (state && state.status) {
@@ -602,6 +631,19 @@ async function setSigState(symbol, enable) {
         await putFile(H1_SIG_CONFIG_PATH, newCfg, sha, `${symbol} signal ${enable ? 'enabled' : 'disabled'}`);
         await loadDashboard();
     } catch (e) { alert('Ошибка: ' + e.message); }
+}
+
+async function setLowbuyState(enable) {
+    if (!getToken()) return alert('Сначала введите токен!');
+    const btn = enable ? $('btnLowbuyOn') : $('btnLowbuyOff');
+    const originalText = btn.textContent; btn.textContent = '...'; btn.disabled = true;
+    try {
+        const { sha, data: cfg } = await getFile(LOWBUY_CONFIG_PATH);
+        const newCfg = { ...(cfg || {}), enabled: enable };
+        await putFile(LOWBUY_CONFIG_PATH, newCfg, sha, enable ? 'LowBuy enabled' : 'LowBuy disabled');
+        await loadDashboard();
+    } catch (e) { alert('Ошибка: ' + e.message); } 
+    finally { btn.textContent = originalText; btn.disabled = false; }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
